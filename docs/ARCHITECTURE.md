@@ -1,0 +1,192 @@
+# LoanDesk architecture
+
+Status: proposed. Nothing is implemented yet.
+
+## Overview
+
+```mermaid
+flowchart LR
+  B[Browser] --> V[Vercel: React app]
+  V -->|/api proxy| F[Render: FastAPI]
+  F --> N[(Neon Postgres)]
+  F --> L[Groq or Gemini]
+```
+
+One frontend, one API and one database. There is no queue service, vector store or agent framework, because the flow is a fixed sequence over a few short documents.
+
+| Choice | Reason |
+| --- | --- |
+| React, TypeScript, Vite, Tailwind, shadcn/ui | Requested. Only the shadcn components in use are added |
+| FastAPI and Pydantic | Typed validation of requests and model output |
+| Postgres, SQLAlchemy, Alembic | Decisions and history need transactions |
+| PDFs stored in Postgres | Render's free disk is temporary. Suits a demo, not real volume |
+| PyMuPDF | Gives text and positions for highlighting evidence. Its AGPL licence needs review before commercial use |
+| Groq, then Gemini | Free tiers, behind one interface |
+
+## Processing
+
+| Step | Done by | Result |
+| --- | --- | --- |
+| 1. Parse | PyMuPDF | Text and word positions for each page |
+| 2. Extract | LLM | Slip fields, and transactions labelled salary, EMI, bounce or other, each with a quote |
+| 3. Verify | Code | Quotes and amounts found on the page, months complete, running balance adds up |
+| 4. Calculate | Code | Income, EMIs, average balance, EMI, FOIR, eligible amount |
+| 5. Apply policy | Code | Nine results and one recommendation |
+| 6. Draft note | LLM | Prose from the results above, never from the documents |
+
+**The model never calculates or decides.** It does not see policy limits during extraction, so it cannot steer a value towards a pass. Rules and formulas are in [LENDING_POLICY.md](LENDING_POLICY.md).
+
+**Evidence.** A quote is matched to its page after normalising spaces. The value is parsed from the quote by code and must equal the extracted value. A failed match makes the fact unverified. This proves the text exists, not that the label is right, so the officer still reviews.
+
+**Note check.** Every number in the drafted note must be in the assessment, and the note must state the same recommendation. If not, a template note is used and labelled as such.
+
+**Untrusted documents.** Text is sent as delimited data with no tools available to the model. Instruction-like text is detected by pattern and triggers R8. Detection can miss things. The main protection is that code, not the model, applies the policy.
+
+## Provider interface
+
+```python
+class LLMProvider(Protocol):
+    def complete(self, system: str, content: str, schema: type[T]) -> T: ...
+```
+
+An environment variable selects Groq or Gemini. Output is validated with Pydantic. A call has a timeout, up to two retries for temporary errors and one retry for invalid output. Switching provider is a configuration change, not automatic, so each result can be traced to one model. Provider, model and prompt version are saved with the results.
+
+## Retry-safe background processing
+
+Work runs inside the API process, with its state in the database. A run can stop at any moment, because Render's free service restarts and sleeps.
+
+- `processing_runs` records status, current step, attempt and lease expiry.
+- `POST /process` returns the active run if one exists. A partial unique index allows one queued or running run per application, so a double click cannot start two.
+- A worker claims a run with one atomic update and extends its lease as it works.
+- Each step saves its result in one transaction and replaces its own earlier result. A repeat cannot create duplicates.
+- A run whose lease has expired is claimed again at API startup or when its status is requested. It continues from the last finished step.
+- A worker that has lost its lease cannot save, because each write checks the attempt number.
+- After three attempts the run is marked failed, with a reason and a retry button.
+- Extraction is cached by workspace, file hash, model and prompt version, so a retry does not spend quota again.
+- Officer corrections are stored apart from extracted values and survive a new run. If the extracted value has changed, the correction needs confirming again.
+
+The open page polls for status, which also triggers recovery. If nobody has the page open and the service is asleep, recovery waits for the next request.
+
+## Anonymous workspaces
+
+There are no accounts in this phase. The dashboard opens directly.
+
+1. On load, the app calls `POST /api/session`. If there is no valid cookie, the API creates a workspace and sets one.
+2. The cookie holds a random 256-bit token and is `HttpOnly`, `Secure` and `SameSite=Lax`. Only its hash is stored.
+3. One FastAPI dependency, `current_workspace`, turns the cookie into a workspace. Every data route needs it.
+4. Every query filters by `workspace_id`. Another workspace's record returns 404, the same as one that does not exist.
+5. Requests that change data also check the `Origin` header.
+
+Vercel proxies `/api`, so the cookie is first-party. Child tables carry `workspace_id` too, with composite foreign keys, so the database refuses a link across workspaces.
+
+**Limits of this approach, stated in the app and README**
+
+- Whoever holds the cookie holds the workspace. Clearing cookies loses access, and there is no recovery.
+- The history can say what was decided and when, but not who decided. It shows "Anonymous officer".
+- Workspaces are deleted after 30 days without use. The period is configurable.
+- The app cannot tell whether a document is synthetic. It relies on the notice and the confirmation at upload.
+
+**Adding accounts later.** Add a `users` table and a nullable `user_id` on `workspaces`, and change how `current_workspace` finds the workspace. Routes and services keep receiving a workspace. Roles would be another dependency. None of this is built now.
+
+## Public access protection
+
+- PDF only, checked by content as well as name. Up to 5 MB and 20 pages each, and 8 files per application.
+- Up to 25 applications per workspace.
+- Processing limits per workspace, per IP address and per day overall. Counts are kept in Postgres so restarts do not reset them.
+- Encrypted, damaged or image-only PDFs get a clear message.
+- Logs contain IDs, steps and timings. They never contain document text, names or model prompts.
+- Free model tiers may use submitted text to improve their services, which is another reason for synthetic data only.
+
+## Database
+
+All tables have a UUID key and a creation time. Money is `NUMERIC(14,2)`.
+
+| Table | Main columns |
+| --- | --- |
+| `workspaces` | token_hash (unique), last_seen_at |
+| `applications` | workspace_id, applicant details, declared_emis (null means not answered), requested_amount, tenure_months, application_date, status |
+| `documents` | workspace_id, application_id, type, filename, sha256, content, page_count |
+| `processing_runs` | workspace_id, application_id, status, step, attempt, lease_expires_at, step results, error_code |
+| `facts` | workspace_id, application_id, run_id, key, value (nullable), status, document_id, page, quote |
+| `fact_corrections` | workspace_id, application_id, key, original_value, corrected_value, reason |
+| `assessments` | workspace_id, application_id, run_id, policy_version, inputs, calculations, rule_results, recommendation, draft_note, note_source |
+| `decisions` | workspace_id, assessment_id, outcome, final_note, override_reason |
+| `audit_events` | workspace_id, application_id, action, details |
+| `usage_counters` | scope, day, count |
+
+Assessments, decisions and audit events are only ever added. A change creates a new assessment. A decision names its assessment, and the API refuses it with 409 if a newer one exists. Deleting a workspace removes everything in it.
+
+## API
+
+All routes are under `/api`. Errors use one shape: `{"error": {"code", "message"}}`.
+
+| Route | Purpose |
+| --- | --- |
+| `POST /session` | Create or resume the anonymous workspace |
+| `GET /applications` | Queue with status filter |
+| `POST /applications` | Create an application |
+| `POST /applications/from-sample/{id}` | Create one from a development sample |
+| `GET /applications/{id}` | Application, run status, facts, latest assessment and decision |
+| `DELETE /applications/{id}` | Delete an application and its documents |
+| `POST /applications/{id}/documents` | Upload. Requires the synthetic-data confirmation |
+| `DELETE /documents/{id}` | Remove a document before a decision |
+| `GET /documents/{id}/file` | View a PDF |
+| `POST /applications/{id}/process` | Start or resume processing |
+| `PUT /applications/{id}/facts/{key}` | Confirm or correct a fact, and assess again |
+| `PUT /applications/{id}/note` | Save the officer's note |
+| `POST /applications/{id}/decision` | Record the final decision |
+| `GET /applications/{id}/audit` | History |
+| `GET /policy` | Policy and its synthetic label |
+| `GET /health` | API and database status |
+
+## Frontend
+
+| Page | Contents |
+| --- | --- |
+| `/` | Dashboard: queue, counts by status, new application, sample applicants |
+| `/applications/new` | Applicant details, then documents |
+| `/applications/:id` | Workspace: documents, facts, assessment, note and decision, history |
+| `/policy` | Rules and formulas |
+
+| Width | Layout |
+| --- | --- |
+| Under 768px | Navigation drawer. Queue as a list. Workspace sections as tabs |
+| 768 to 1279px | Icon sidebar. One main column, with evidence in a side sheet |
+| 1280px and over | Collapsible sidebar. Source page beside the facts |
+
+A slim banner on every page says: "Demonstration only. Upload synthetic documents, never real ones."
+
+**Design.** From ClauseGuardAI's `frontend/src/styles.css`:
+
+| Use | Value |
+| --- | --- |
+| Page, cards | `#f1ece8`, `#fffdfb` |
+| Text, secondary text | `#281f25`, `#655a60` |
+| Primary, hover, sidebar | `#6d3a5d`, `#542947`, `#35202f` |
+| Reject | `#a02b28` on `#f9e8e4` |
+| Refer | `#7d5000` on `#f8edd5` |
+| Approve | `#2b6348` |
+| Interface type | Instrument Sans, with tabular figures for amounts |
+| Quoted document text | Source Serif 4 |
+
+Outcomes always have a word as well as a colour. The layout uses lines and spacing rather than gradients, glow or stacked cards.
+
+## Repository
+
+```text
+backend/app/   api, services (parse, extract, verify, calculate, policy, note), llm, models
+backend/policy/demo-1.0.json
+backend/tests/
+frontend/src/  pages, components, components/ui, lib
+data/          development, holdout
+docs/
+docker-compose.yml
+```
+
+Policy limits live only in `demo-1.0.json`. The API, policy page and tests read them from there.
+
+## Deployment
+
+- **Local:** `docker compose up` runs the frontend, API and Postgres. The user supplies one LLM key.
+- **Hosted:** Vercel, Render and Neon. Alembic migrations run before the API starts.
+- Render's free service sleeps, so the app shows a "starting up" state on the first request.
