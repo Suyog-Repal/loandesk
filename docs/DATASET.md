@@ -1,10 +1,11 @@
 # Synthetic applicant dataset
 
-Every person, employer, bank and lender is invented. The generated PDFs will carry "SYNTHETIC: NOT A REAL DOCUMENT" on each page.
+Every person, employer, bank and lender is invented. Every page of the PDFs says "SYNTHETIC: NOT A REAL DOCUMENT".
 
 | File | Contents |
 | --- | --- |
 | `data/development/applicants.json` | 11 cases used while building |
+| `data/development/pdfs/` | Three salary slips and one bank statement for each development case, built by `data/generate_pdfs.py` |
 | `data/holdout/applicants.json` | 7 cases kept back for the final evaluation |
 | `expected.json` in each folder | True facts, calculations, all nine rule results and the outcome |
 
@@ -30,7 +31,7 @@ A09 also leaves R2 to R5, R7 and R8 as `NOT_EVALUATED`.
 
 ## Hold-out cases
 
-These use layout B: different column order, headings and wording.
+These use layout B: different column order, headings and wording. Their PDFs are not built yet.
 
 | Case | What it tests | Outcome |
 | --- | --- | --- |

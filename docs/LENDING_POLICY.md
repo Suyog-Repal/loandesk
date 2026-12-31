@@ -25,7 +25,7 @@ All limits are inclusive: a value exactly on the limit passes.
 - In any month, slip net pay and the bank salary credit differ by more than 10% of slip net pay.
 - An EMI in the statement was not declared, or a declared EMI is not in the statement.
 - The name or salary account's last four digits differ between documents, or the name or employer differs from the application.
-- The statement's printed running balance does not add up.
+- The statement's printed running or closing balance does not add up, or its dates are out of order.
 - A document contains text that tries to instruct the reader or the AI.
 
 An inconsistency is a reason for a person to look. It is never described as fraud, tampering or dishonesty. Ordinary explanations include a misread row, an advance, a loan just opened, or a second account.
@@ -99,6 +99,6 @@ FOIR = (existing EMIs + proposed EMI) / net monthly income
 | Affordable and eligible amounts | Down to a multiple of ₹1,000 |
 | Income, balances and FOIR | Shown to two decimals, half up. Never rounded before comparing |
 
-Comparisons avoid division where possible. FOIR passes when `2 × obligations ≤ income`, and with a three-month total when `6 × obligations ≤ total`.
+Income is kept as a three-month total, and limits are compared by multiplying instead of dividing: FOIR passes when `6 × obligations ≤ total`. Dividing by three first can turn an exact limit into a miss.
 
 A displayed value can look equal to a limit and still fail: A03 has a FOIR of 50.0017%, shown as 50.00%. The app therefore also shows the difference in rupees, here "₹1 over the limit".

@@ -1,2 +1,17 @@
 # Private planning notes
 /docs/internal/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo

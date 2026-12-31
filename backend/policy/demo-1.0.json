@@ -1,0 +1,22 @@
+{
+  "version": "demo-1.0",
+  "notice": "Synthetic policy for demonstration only. Not the policy of any lender.",
+  "annual_rate_percent": "14",
+  "min_tenure_months": 12,
+  "max_tenure_months": 60,
+  "statement_months": 3,
+  "min_age": 21,
+  "max_age_at_maturity": 60,
+  "min_monthly_income": "25000",
+  "max_foir_percent": "50",
+  "max_bounces": 1,
+  "reject_bounces": 3,
+  "min_balance_in_emis": "1",
+  "min_employment_months": 12,
+  "min_loan_amount": "50000",
+  "max_loan_amount": "1000000",
+  "max_income_multiple": "12",
+  "max_salary_difference_percent": "10",
+  "loan_amount_step": "1000",
+  "emi_match_tolerance": "1"
+}

@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+/* Palette and type shared with ClauseGuardAI. */
+@theme {
+  --font-sans: "Instrument Sans Variable", "Segoe UI", system-ui, sans-serif;
+  /* Quoted document text only. */
+  --font-doc: "Source Serif 4 Variable", Georgia, serif;
+
+  --color-ground: #f1ece8;
+  --color-paper: #fffdfb;
+  --color-ink: #281f25;
+  --color-soft: #655a60;
+  --color-line: #dcd2cc;
+  --color-hair: #ebe4df;
+  --color-plum: #6d3a5d;
+  --color-plum-dark: #542947;
+  --color-shell: #35202f;
+  --color-tint: #f2e7ee;
+  --color-reject: #a02b28;
+  --color-reject-tint: #f9e8e4;
+  --color-refer: #7d5000;
+  --color-refer-tint: #f8edd5;
+  --color-approve: #2b6348;
+}
+
+html { color-scheme: light; background: var(--color-ground); }
+body { color: var(--color-ink); }
+:focus-visible { outline: 2px solid var(--color-plum); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition: none !important; }
+}

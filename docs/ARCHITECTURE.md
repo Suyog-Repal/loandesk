@@ -1,6 +1,6 @@
 # LoanDesk architecture
 
-Status: proposed. Nothing is implemented yet.
+Status: the calculations, fact derivation and policy rules are implemented and tested, along with the project scaffolds. Everything else here is planned.
 
 ## Overview
 
@@ -174,11 +174,12 @@ Outcomes always have a word as well as a colour. The layout uses lines and spaci
 ## Repository
 
 ```text
-backend/app/   api, services (parse, extract, verify, calculate, policy, note), llm, models
+backend/app/underwriting/   calculations, facts, policy, models (no web, database or LLM code)
+backend/app/                main, config; later api, documents, llm, storage
 backend/policy/demo-1.0.json
 backend/tests/
 frontend/src/  pages, components, components/ui, lib
-data/          development, holdout
+data/          generate_pdfs.py, development, holdout
 docs/
 docker-compose.yml
 ```
