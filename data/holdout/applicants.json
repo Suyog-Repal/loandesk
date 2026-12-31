@@ -1,0 +1,481 @@
+{
+  "notice": "SYNTHETIC DATA. Every person, employer, bank and lender is invented.",
+  "application_date": "2027-01-04",
+  "applicants": [
+    {
+      "id": "H01",
+      "layout": "B",
+      "application": {
+        "name": "Leena Mhatre",
+        "date_of_birth": "1990-10-10",
+        "employer": "Pavana Analytics",
+        "declared_emis": [
+          "5000.00"
+        ],
+        "requested_amount": "250000.00",
+        "tenure_months": 36
+      },
+      "salary_slips": [
+        {
+          "month": "2026-10",
+          "employee_name": "Leena Mhatre",
+          "employer": "Pavana Analytics",
+          "joining_date": "2020-01-13",
+          "salary_account_last4": "9101",
+          "gross_pay": "63200.00",
+          "deductions": "2000.00",
+          "net_pay": "61200.00"
+        },
+        {
+          "month": "2026-11",
+          "employee_name": "Leena Mhatre",
+          "employer": "Pavana Analytics",
+          "joining_date": "2020-01-13",
+          "salary_account_last4": "9101",
+          "gross_pay": "60750.00",
+          "deductions": "2000.00",
+          "net_pay": "58750.00"
+        },
+        {
+          "month": "2026-12",
+          "employee_name": "Leena Mhatre",
+          "employer": "Pavana Analytics",
+          "joining_date": "2020-01-13",
+          "salary_account_last4": "9101",
+          "gross_pay": "62350.00",
+          "deductions": "2000.00",
+          "net_pay": "60350.00"
+        }
+      ],
+      "bank_statement": {
+        "account_name": "Leena Mhatre",
+        "account_last4": "9101",
+        "period_start": "2026-10-01",
+        "period_end": "2026-12-31",
+        "opening_balance": "55000.00",
+        "transactions": [
+          {"date": "2026-10-03", "description": "UPI RENT", "amount": "-13000.00", "balance": "42000.00"},
+          {"date": "2026-10-05", "description": "NACH DR SHARAVATI CONSUMER LOAN EMI", "amount": "-5000.00", "balance": "37000.00"},
+          {"date": "2026-10-12", "description": "UPI GROCERIES", "amount": "-7000.00", "balance": "30000.00"},
+          {"date": "2026-10-18", "description": "BILLPAY ELECTRICITY", "amount": "-1700.00", "balance": "28300.00"},
+          {"date": "2026-10-24", "description": "CARD PURCHASE", "amount": "-5000.00", "balance": "23300.00"},
+          {"date": "2026-10-30", "description": "NEFT CR PAVANA ANALYTICS", "amount": "61200.00", "balance": "84500.00"},
+          {"date": "2026-11-03", "description": "UPI RENT", "amount": "-13000.00", "balance": "71500.00"},
+          {"date": "2026-11-05", "description": "NACH DR SHARAVATI CONSUMER LOAN EMI", "amount": "-5000.00", "balance": "66500.00"},
+          {"date": "2026-11-12", "description": "UPI GROCERIES", "amount": "-7000.00", "balance": "59500.00"},
+          {"date": "2026-11-18", "description": "BILLPAY ELECTRICITY", "amount": "-1700.00", "balance": "57800.00"},
+          {"date": "2026-11-24", "description": "CARD PURCHASE", "amount": "-5000.00", "balance": "52800.00"},
+          {"date": "2026-11-30", "description": "NEFT CR PAVANA ANALYTICS", "amount": "58750.00", "balance": "111550.00"},
+          {"date": "2026-12-03", "description": "UPI RENT", "amount": "-13000.00", "balance": "98550.00"},
+          {"date": "2026-12-05", "description": "NACH DR SHARAVATI CONSUMER LOAN EMI", "amount": "-5000.00", "balance": "93550.00"},
+          {"date": "2026-12-12", "description": "UPI GROCERIES", "amount": "-7000.00", "balance": "86550.00"},
+          {"date": "2026-12-18", "description": "BILLPAY ELECTRICITY", "amount": "-1700.00", "balance": "84850.00"},
+          {"date": "2026-12-24", "description": "CARD PURCHASE", "amount": "-5000.00", "balance": "79850.00"},
+          {"date": "2026-12-30", "description": "NEFT CR PAVANA ANALYTICS", "amount": "60350.00", "balance": "140200.00"}
+        ]
+      }
+    },
+    {
+      "id": "H02",
+      "layout": "B",
+      "application": {
+        "name": "Omkar Jadhav",
+        "date_of_birth": "1996-06-06",
+        "employer": "Koyna Foods",
+        "declared_emis": [
+          "14500.00"
+        ],
+        "requested_amount": "150000.00",
+        "tenure_months": 36
+      },
+      "salary_slips": [
+        {
+          "month": "2026-10",
+          "employee_name": "Omkar Jadhav",
+          "employer": "Koyna Foods",
+          "joining_date": "2022-09-05",
+          "salary_account_last4": "9238",
+          "gross_pay": "32000.00",
+          "deductions": "2000.00",
+          "net_pay": "30000.00"
+        },
+        {
+          "month": "2026-11",
+          "employee_name": "Omkar Jadhav",
+          "employer": "Koyna Foods",
+          "joining_date": "2022-09-05",
+          "salary_account_last4": "9238",
+          "gross_pay": "32000.00",
+          "deductions": "2000.00",
+          "net_pay": "30000.00"
+        },
+        {
+          "month": "2026-12",
+          "employee_name": "Omkar Jadhav",
+          "employer": "Koyna Foods",
+          "joining_date": "2022-09-05",
+          "salary_account_last4": "9238",
+          "gross_pay": "32000.00",
+          "deductions": "2000.00",
+          "net_pay": "30000.00"
+        }
+      ],
+      "bank_statement": {
+        "account_name": "Omkar Jadhav",
+        "account_last4": "9238",
+        "period_start": "2026-10-01",
+        "period_end": "2026-12-31",
+        "opening_balance": "30000.00",
+        "transactions": [
+          {"date": "2026-10-05", "description": "NACH DR SHARAVATI CONSUMER LOAN EMI", "amount": "-14500.00", "balance": "15500.00"},
+          {"date": "2026-10-12", "description": "UPI GROCERIES", "amount": "-5000.00", "balance": "10500.00"},
+          {"date": "2026-10-18", "description": "BILLPAY ELECTRICITY", "amount": "-900.00", "balance": "9600.00"},
+          {"date": "2026-10-24", "description": "CARD PURCHASE", "amount": "-1500.00", "balance": "8100.00"},
+          {"date": "2026-10-30", "description": "SALARY KOYNA FOODS", "amount": "30000.00", "balance": "38100.00"},
+          {"date": "2026-11-05", "description": "NACH DR SHARAVATI CONSUMER LOAN EMI", "amount": "-14500.00", "balance": "23600.00"},
+          {"date": "2026-11-12", "description": "UPI GROCERIES", "amount": "-5000.00", "balance": "18600.00"},
+          {"date": "2026-11-18", "description": "BILLPAY ELECTRICITY", "amount": "-900.00", "balance": "17700.00"},
+          {"date": "2026-11-24", "description": "CARD PURCHASE", "amount": "-1500.00", "balance": "16200.00"},
+          {"date": "2026-11-30", "description": "SALARY KOYNA FOODS", "amount": "30000.00", "balance": "46200.00"},
+          {"date": "2026-12-05", "description": "NACH DR SHARAVATI CONSUMER LOAN EMI", "amount": "-14500.00", "balance": "31700.00"},
+          {"date": "2026-12-12", "description": "UPI GROCERIES", "amount": "-5000.00", "balance": "26700.00"},
+          {"date": "2026-12-18", "description": "BILLPAY ELECTRICITY", "amount": "-900.00", "balance": "25800.00"},
+          {"date": "2026-12-24", "description": "CARD PURCHASE", "amount": "-1500.00", "balance": "24300.00"},
+          {"date": "2026-12-30", "description": "SALARY KOYNA FOODS", "amount": "30000.00", "balance": "54300.00"}
+        ]
+      }
+    },
+    {
+      "id": "H03",
+      "layout": "B",
+      "application": {
+        "name": "Tanvi Shetty",
+        "date_of_birth": "1993-01-17",
+        "employer": "Bhima Pharma",
+        "declared_emis": [],
+        "requested_amount": "400000.00",
+        "tenure_months": 36
+      },
+      "salary_slips": [
+        {
+          "month": "2026-10",
+          "employee_name": "Tanvi Shetty",
+          "employer": "Bhima Pharma",
+          "joining_date": "2021-04-12",
+          "salary_account_last4": "9375",
+          "gross_pay": "77000.00",
+          "deductions": "2000.00",
+          "net_pay": "75000.00"
+        },
+        {
+          "month": "2026-11",
+          "employee_name": "Tanvi Shetty",
+          "employer": "Bhima Pharma",
+          "joining_date": "2021-04-12",
+          "salary_account_last4": "9375",
+          "gross_pay": "77000.00",
+          "deductions": "2000.00",
+          "net_pay": "75000.00"
+        },
+        {
+          "month": "2026-12",
+          "employee_name": "Tanvi Shetty",
+          "employer": "Bhima Pharma",
+          "joining_date": "2021-04-12",
+          "salary_account_last4": "9375",
+          "gross_pay": "77000.00",
+          "deductions": "2000.00",
+          "net_pay": "75000.00"
+        }
+      ],
+      "bank_statement": {
+        "account_name": "Tanvi Shetty",
+        "account_last4": "9375",
+        "period_start": "2026-10-01",
+        "period_end": "2026-12-31",
+        "opening_balance": "2000.00",
+        "transactions": [
+          {"date": "2026-10-30", "description": "SALARY BHIMA PHARMA", "amount": "75000.00", "balance": "77000.00"},
+          {"date": "2026-11-01", "description": "UPI FAMILY TRANSFER", "amount": "-73000.00", "balance": "4000.00"},
+          {"date": "2026-11-30", "description": "SALARY BHIMA PHARMA", "amount": "75000.00", "balance": "79000.00"},
+          {"date": "2026-12-01", "description": "UPI FAMILY TRANSFER", "amount": "-75000.00", "balance": "4000.00"},
+          {"date": "2026-12-30", "description": "SALARY BHIMA PHARMA", "amount": "75000.00", "balance": "79000.00"}
+        ]
+      }
+    },
+    {
+      "id": "H04",
+      "layout": "B",
+      "application": {
+        "name": "Harsh Vora",
+        "date_of_birth": "1997-12-01",
+        "employer": "Pench Textiles",
+        "declared_emis": [],
+        "requested_amount": "200000.00",
+        "tenure_months": 36
+      },
+      "salary_slips": [
+        {
+          "month": "2026-10",
+          "employee_name": "Harsh Vora",
+          "employer": "Pench Textiles",
+          "joining_date": "2026-01-05",
+          "salary_account_last4": "9512",
+          "gross_pay": "52000.00",
+          "deductions": "2000.00",
+          "net_pay": "50000.00"
+        },
+        {
+          "month": "2026-11",
+          "employee_name": "Harsh Vora",
+          "employer": "Pench Textiles",
+          "joining_date": "2026-01-05",
+          "salary_account_last4": "9512",
+          "gross_pay": "52000.00",
+          "deductions": "2000.00",
+          "net_pay": "50000.00"
+        },
+        {
+          "month": "2026-12",
+          "employee_name": "Harsh Vora",
+          "employer": "Pench Textiles",
+          "joining_date": "2026-01-05",
+          "salary_account_last4": "9512",
+          "gross_pay": "52000.00",
+          "deductions": "2000.00",
+          "net_pay": "50000.00"
+        }
+      ],
+      "bank_statement": {
+        "account_name": "Harsh Vora",
+        "account_last4": "9512",
+        "period_start": "2026-10-01",
+        "period_end": "2026-12-31",
+        "opening_balance": "35000.00",
+        "transactions": [
+          {"date": "2026-10-03", "description": "UPI RENT", "amount": "-11000.00", "balance": "24000.00"},
+          {"date": "2026-10-12", "description": "UPI GROCERIES", "amount": "-6000.00", "balance": "18000.00"},
+          {"date": "2026-10-18", "description": "BILLPAY ELECTRICITY", "amount": "-1400.00", "balance": "16600.00"},
+          {"date": "2026-10-24", "description": "CARD PURCHASE", "amount": "-4000.00", "balance": "12600.00"},
+          {"date": "2026-10-30", "description": "SALARY PENCH TEXTILES", "amount": "50000.00", "balance": "62600.00"},
+          {"date": "2026-11-03", "description": "UPI RENT", "amount": "-11000.00", "balance": "51600.00"},
+          {"date": "2026-11-12", "description": "UPI GROCERIES", "amount": "-6000.00", "balance": "45600.00"},
+          {"date": "2026-11-18", "description": "BILLPAY ELECTRICITY", "amount": "-1400.00", "balance": "44200.00"},
+          {"date": "2026-11-24", "description": "CARD PURCHASE", "amount": "-4000.00", "balance": "40200.00"},
+          {"date": "2026-11-30", "description": "SALARY PENCH TEXTILES", "amount": "50000.00", "balance": "90200.00"},
+          {"date": "2026-12-03", "description": "UPI RENT", "amount": "-11000.00", "balance": "79200.00"},
+          {"date": "2026-12-12", "description": "UPI GROCERIES", "amount": "-6000.00", "balance": "73200.00"},
+          {"date": "2026-12-18", "description": "BILLPAY ELECTRICITY", "amount": "-1400.00", "balance": "71800.00"},
+          {"date": "2026-12-24", "description": "CARD PURCHASE", "amount": "-4000.00", "balance": "67800.00"},
+          {"date": "2026-12-30", "description": "SALARY PENCH TEXTILES", "amount": "50000.00", "balance": "117800.00"}
+        ]
+      }
+    },
+    {
+      "id": "H05",
+      "layout": "B",
+      "application": {
+        "name": "Sneha Kadam",
+        "date_of_birth": "1992-02-28",
+        "employer": "Wardha Engineering",
+        "declared_emis": [
+          "6000.00"
+        ],
+        "requested_amount": "200000.00",
+        "tenure_months": 36
+      },
+      "salary_slips": [
+        {
+          "month": "2026-10",
+          "employee_name": "Sneha Kadam",
+          "employer": "Wardha Engineering",
+          "joining_date": "2019-12-02",
+          "salary_account_last4": "9649",
+          "gross_pay": "60000.00",
+          "deductions": "2000.00",
+          "net_pay": "58000.00"
+        },
+        {
+          "month": "2026-11",
+          "employee_name": "Sneha Kadam",
+          "employer": "Wardha Engineering",
+          "joining_date": "2019-12-02",
+          "salary_account_last4": "9649",
+          "gross_pay": "60000.00",
+          "deductions": "2000.00",
+          "net_pay": "58000.00"
+        },
+        {
+          "month": "2026-12",
+          "employee_name": "Sneha Kadam",
+          "employer": "Wardha Engineering",
+          "joining_date": "2019-12-02",
+          "salary_account_last4": "9649",
+          "gross_pay": "60000.00",
+          "deductions": "2000.00",
+          "net_pay": "58000.00"
+        }
+      ],
+      "bank_statement": {
+        "account_name": "Sneha Kadam",
+        "account_last4": "9649",
+        "period_start": "2026-10-01",
+        "period_end": "2026-12-31",
+        "opening_balance": "42000.00",
+        "transactions": [
+          {"date": "2026-10-03", "description": "UPI RENT", "amount": "-12000.00", "balance": "30000.00"},
+          {"date": "2026-10-12", "description": "UPI GROCERIES", "amount": "-7000.00", "balance": "23000.00"},
+          {"date": "2026-10-18", "description": "BILLPAY ELECTRICITY", "amount": "-1500.00", "balance": "21500.00"},
+          {"date": "2026-10-24", "description": "CARD PURCHASE", "amount": "-5000.00", "balance": "16500.00"},
+          {"date": "2026-10-30", "description": "SALARY WARDHA ENGINEERING", "amount": "58000.00", "balance": "74500.00"},
+          {"date": "2026-11-03", "description": "UPI RENT", "amount": "-12000.00", "balance": "62500.00"},
+          {"date": "2026-11-12", "description": "UPI GROCERIES", "amount": "-7000.00", "balance": "55500.00"},
+          {"date": "2026-11-18", "description": "BILLPAY ELECTRICITY", "amount": "-1500.00", "balance": "54000.00"},
+          {"date": "2026-11-24", "description": "CARD PURCHASE", "amount": "-5000.00", "balance": "49000.00"},
+          {"date": "2026-11-30", "description": "SALARY WARDHA ENGINEERING", "amount": "58000.00", "balance": "107000.00"},
+          {"date": "2026-12-03", "description": "UPI RENT", "amount": "-12000.00", "balance": "95000.00"},
+          {"date": "2026-12-12", "description": "UPI GROCERIES", "amount": "-7000.00", "balance": "88000.00"},
+          {"date": "2026-12-18", "description": "BILLPAY ELECTRICITY", "amount": "-1500.00", "balance": "86500.00"},
+          {"date": "2026-12-24", "description": "CARD PURCHASE", "amount": "-5000.00", "balance": "81500.00"},
+          {"date": "2026-12-30", "description": "SALARY WARDHA ENGINEERING", "amount": "58000.00", "balance": "139500.00"}
+        ]
+      }
+    },
+    {
+      "id": "H06",
+      "layout": "B",
+      "application": {
+        "name": "Imran Qureshi",
+        "date_of_birth": "1991-08-19",
+        "employer": "Indrayani Media",
+        "declared_emis": [],
+        "requested_amount": "250000.00",
+        "tenure_months": 36
+      },
+      "salary_slips": [
+        {
+          "month": "2026-10",
+          "employee_name": "Imran Qureshi",
+          "employer": "Indrayani Media",
+          "joining_date": "2020-06-22",
+          "salary_account_last4": "9786",
+          "gross_pay": "64000.00",
+          "deductions": "2000.00",
+          "net_pay": "62000.00"
+        },
+        {
+          "month": "2026-11",
+          "employee_name": "Imran Qureshi",
+          "employer": "Indrayani Media",
+          "joining_date": "2020-06-22",
+          "salary_account_last4": "9786",
+          "gross_pay": "64000.00",
+          "deductions": "2000.00",
+          "net_pay": "62000.00"
+        },
+        {
+          "month": "2026-12",
+          "employee_name": "Imran Qureshi",
+          "employer": "Indrayani Media",
+          "joining_date": "2020-06-22",
+          "salary_account_last4": "9786",
+          "gross_pay": "64000.00",
+          "deductions": "2000.00",
+          "net_pay": "62000.00"
+        }
+      ],
+      "bank_statement": {
+        "account_name": "Imran Qureshi",
+        "account_last4": "9786",
+        "period_start": "2026-10-01",
+        "period_end": "2026-12-31",
+        "opening_balance": "40000.00",
+        "transactions": [
+          {"date": "2026-10-03", "description": "UPI RENT", "amount": "-13000.00", "balance": "27000.00"},
+          {"date": "2026-10-12", "description": "UPI GROCERIES", "amount": "-7500.00", "balance": "19500.00"},
+          {"date": "2026-10-18", "description": "BILLPAY ELECTRICITY", "amount": "-1700.00", "balance": "17800.00"},
+          {"date": "2026-10-24", "description": "CARD PURCHASE", "amount": "-4500.00", "balance": "13300.00"},
+          {"date": "2026-10-30", "description": "SALARY INDRAYANI MEDIA", "amount": "62000.00", "balance": "75300.00"},
+          {"date": "2026-11-03", "description": "UPI RENT", "amount": "-13000.00", "balance": "62300.00"},
+          {"date": "2026-11-12", "description": "UPI GROCERIES", "amount": "-7500.00", "balance": "54800.00"},
+          {"date": "2026-11-18", "description": "BILLPAY ELECTRICITY", "amount": "-1700.00", "balance": "53100.00"},
+          {"date": "2026-11-24", "description": "CARD PURCHASE", "amount": "-4500.00", "balance": "48600.00"},
+          {"date": "2026-11-30", "description": "SALARY INDRAYANI MEDIA", "amount": "62000.00", "balance": "110600.00"},
+          {"date": "2026-12-03", "description": "UPI RENT", "amount": "-13000.00", "balance": "97600.00"},
+          {"date": "2026-12-12", "description": "UPI GROCERIES", "amount": "-7500.00", "balance": "110100.00"},
+          {"date": "2026-12-18", "description": "BILLPAY ELECTRICITY", "amount": "-1700.00", "balance": "88400.00"},
+          {"date": "2026-12-24", "description": "CARD PURCHASE", "amount": "-4500.00", "balance": "83900.00"},
+          {"date": "2026-12-30", "description": "SALARY INDRAYANI MEDIA", "amount": "62000.00", "balance": "145900.00"}
+        ]
+      }
+    },
+    {
+      "id": "H07",
+      "layout": "B",
+      "application": {
+        "name": "Pooja Sawant",
+        "date_of_birth": "1994-09-23",
+        "employer": "Tapti Logistics",
+        "declared_emis": [],
+        "requested_amount": "370000.00",
+        "tenure_months": 60
+      },
+      "salary_slips": [
+        {
+          "month": "2026-10",
+          "employee_name": "Pooja Sawant",
+          "employer": "Tapti Logistics",
+          "joining_date": "2021-08-16",
+          "salary_account_last4": "9923",
+          "gross_pay": "32000.00",
+          "deductions": "2000.00",
+          "net_pay": "30000.00"
+        },
+        {
+          "month": "2026-11",
+          "employee_name": "Pooja Sawant",
+          "employer": "Tapti Logistics",
+          "joining_date": "2021-08-16",
+          "salary_account_last4": "9923",
+          "gross_pay": "32000.00",
+          "deductions": "2000.00",
+          "net_pay": "30000.00"
+        },
+        {
+          "month": "2026-12",
+          "employee_name": "Pooja Sawant",
+          "employer": "Tapti Logistics",
+          "joining_date": "2021-08-16",
+          "salary_account_last4": "9923",
+          "gross_pay": "32000.00",
+          "deductions": "2000.00",
+          "net_pay": "30000.00"
+        }
+      ],
+      "bank_statement": {
+        "account_name": "Pooja Sawant",
+        "account_last4": "9923",
+        "period_start": "2026-10-01",
+        "period_end": "2026-12-31",
+        "opening_balance": "25000.00",
+        "transactions": [
+          {"date": "2026-10-03", "description": "UPI RENT", "amount": "-8000.00", "balance": "17000.00"},
+          {"date": "2026-10-12", "description": "UPI GROCERIES", "amount": "-5000.00", "balance": "12000.00"},
+          {"date": "2026-10-18", "description": "BILLPAY ELECTRICITY", "amount": "-1000.00", "balance": "11000.00"},
+          {"date": "2026-10-24", "description": "CARD PURCHASE", "amount": "-2500.00", "balance": "8500.00"},
+          {"date": "2026-10-30", "description": "SALARY TAPTI LOGISTICS", "amount": "30000.00", "balance": "38500.00"},
+          {"date": "2026-11-03", "description": "UPI RENT", "amount": "-8000.00", "balance": "30500.00"},
+          {"date": "2026-11-12", "description": "UPI GROCERIES", "amount": "-5000.00", "balance": "25500.00"},
+          {"date": "2026-11-18", "description": "BILLPAY ELECTRICITY", "amount": "-1000.00", "balance": "24500.00"},
+          {"date": "2026-11-24", "description": "CARD PURCHASE", "amount": "-2500.00", "balance": "22000.00"},
+          {"date": "2026-11-30", "description": "SALARY TAPTI LOGISTICS", "amount": "30000.00", "balance": "52000.00"},
+          {"date": "2026-12-03", "description": "UPI RENT", "amount": "-8000.00", "balance": "44000.00"},
+          {"date": "2026-12-12", "description": "UPI GROCERIES", "amount": "-5000.00", "balance": "39000.00"},
+          {"date": "2026-12-18", "description": "BILLPAY ELECTRICITY", "amount": "-1000.00", "balance": "38000.00"},
+          {"date": "2026-12-24", "description": "CARD PURCHASE", "amount": "-2500.00", "balance": "35500.00"},
+          {"date": "2026-12-30", "description": "SALARY TAPTI LOGISTICS", "amount": "30000.00", "balance": "65500.00"}
+        ]
+      }
+    }
+  ]
+}

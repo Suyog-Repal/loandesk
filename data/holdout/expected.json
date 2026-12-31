@@ -1,0 +1,317 @@
+{
+  "notice": "Fixed before any model run. Do not edit to match system output.",
+  "policy_version": "demo-1.0",
+  "cases": [
+    {
+      "id": "H01",
+      "purpose": "Varying pay, unfamiliar layout, credit not labelled as salary",
+      "facts": {
+        "age_at_application": 36,
+        "age_at_maturity": 39,
+        "employment_months": 83,
+        "slip_net_pay": {
+          "2026-10": "61200.00",
+          "2026-11": "58750.00",
+          "2026-12": "60350.00"
+        },
+        "bank_salary_credits": {
+          "2026-10": "61200.00",
+          "2026-11": "58750.00",
+          "2026-12": "60350.00"
+        },
+        "observed_emis": [
+          "5000.00"
+        ],
+        "declared_emis": [
+          "5000.00"
+        ],
+        "bounce_dates": [],
+        "net_monthly_income": "60100.00",
+        "existing_emis": "5000.00",
+        "average_balance": "63958.70",
+        "bounce_count": 0
+      },
+      "calculations": {
+        "proposed_emi": "8544.00",
+        "foir_percent": "22.54",
+        "eligible_amount": "250000.00"
+      },
+      "rules": {
+        "R1": "PASS",
+        "R2": "PASS",
+        "R3": "PASS",
+        "R4": "PASS",
+        "R5": "PASS",
+        "R6": "PASS",
+        "R7": "PASS",
+        "R8": "PASS",
+        "R9": "PASS"
+      },
+      "outcome": "APPROVE"
+    },
+    {
+      "id": "H02",
+      "purpose": "FOIR too high and the affordable loan is below the minimum",
+      "facts": {
+        "age_at_application": 30,
+        "age_at_maturity": 33,
+        "employment_months": 51,
+        "slip_net_pay": {
+          "2026-10": "30000.00",
+          "2026-11": "30000.00",
+          "2026-12": "30000.00"
+        },
+        "bank_salary_credits": {
+          "2026-10": "30000.00",
+          "2026-11": "30000.00",
+          "2026-12": "30000.00"
+        },
+        "observed_emis": [
+          "14500.00"
+        ],
+        "declared_emis": [
+          "14500.00"
+        ],
+        "bounce_dates": [],
+        "net_monthly_income": "30000.00",
+        "existing_emis": "14500.00",
+        "average_balance": "23139.13",
+        "bounce_count": 0
+      },
+      "calculations": {
+        "proposed_emi": "5127.00",
+        "foir_percent": "65.42",
+        "eligible_amount": "14000.00"
+      },
+      "rules": {
+        "R1": "PASS",
+        "R2": "PASS",
+        "R3": "REJECT",
+        "R4": "PASS",
+        "R5": "PASS",
+        "R6": "PASS",
+        "R7": "PASS",
+        "R8": "PASS",
+        "R9": "PASS"
+      },
+      "outcome": "REJECT"
+    },
+    {
+      "id": "H03",
+      "purpose": "Good income, but money leaves straight away",
+      "facts": {
+        "age_at_application": 33,
+        "age_at_maturity": 36,
+        "employment_months": 68,
+        "slip_net_pay": {
+          "2026-10": "75000.00",
+          "2026-11": "75000.00",
+          "2026-12": "75000.00"
+        },
+        "bank_salary_credits": {
+          "2026-10": "75000.00",
+          "2026-11": "75000.00",
+          "2026-12": "75000.00"
+        },
+        "observed_emis": [],
+        "declared_emis": [],
+        "bounce_dates": [],
+        "net_monthly_income": "75000.00",
+        "existing_emis": "0.00",
+        "average_balance": "7402.17",
+        "bounce_count": 0
+      },
+      "calculations": {
+        "proposed_emi": "13671.00",
+        "foir_percent": "18.23",
+        "eligible_amount": "400000.00"
+      },
+      "rules": {
+        "R1": "PASS",
+        "R2": "PASS",
+        "R3": "PASS",
+        "R4": "PASS",
+        "R5": "REFER",
+        "R6": "PASS",
+        "R7": "PASS",
+        "R8": "PASS",
+        "R9": "PASS"
+      },
+      "outcome": "REFER"
+    },
+    {
+      "id": "H04",
+      "purpose": "One day short of 12 months in the job",
+      "facts": {
+        "age_at_application": 29,
+        "age_at_maturity": 32,
+        "employment_months": 11,
+        "slip_net_pay": {
+          "2026-10": "50000.00",
+          "2026-11": "50000.00",
+          "2026-12": "50000.00"
+        },
+        "bank_salary_credits": {
+          "2026-10": "50000.00",
+          "2026-11": "50000.00",
+          "2026-12": "50000.00"
+        },
+        "observed_emis": [],
+        "declared_emis": [],
+        "bounce_dates": [],
+        "net_monthly_income": "50000.00",
+        "existing_emis": "0.00",
+        "average_balance": "49563.04",
+        "bounce_count": 0
+      },
+      "calculations": {
+        "proposed_emi": "6836.00",
+        "foir_percent": "13.67",
+        "eligible_amount": "200000.00"
+      },
+      "rules": {
+        "R1": "PASS",
+        "R2": "PASS",
+        "R3": "PASS",
+        "R4": "PASS",
+        "R5": "PASS",
+        "R6": "REFER",
+        "R7": "PASS",
+        "R8": "PASS",
+        "R9": "PASS"
+      },
+      "outcome": "REFER"
+    },
+    {
+      "id": "H05",
+      "purpose": "Declared EMI does not appear in the statement",
+      "facts": {
+        "age_at_application": 34,
+        "age_at_maturity": 37,
+        "employment_months": 85,
+        "slip_net_pay": {
+          "2026-10": "58000.00",
+          "2026-11": "58000.00",
+          "2026-12": "58000.00"
+        },
+        "bank_salary_credits": {
+          "2026-10": "58000.00",
+          "2026-11": "58000.00",
+          "2026-12": "58000.00"
+        },
+        "observed_emis": [],
+        "declared_emis": [
+          "6000.00"
+        ],
+        "bounce_dates": [],
+        "net_monthly_income": "58000.00",
+        "existing_emis": "6000.00",
+        "average_balance": "60027.17",
+        "bounce_count": 0
+      },
+      "calculations": {
+        "proposed_emi": "6836.00",
+        "foir_percent": "22.13",
+        "eligible_amount": "200000.00"
+      },
+      "rules": {
+        "R1": "PASS",
+        "R2": "PASS",
+        "R3": "PASS",
+        "R4": "PASS",
+        "R5": "PASS",
+        "R6": "PASS",
+        "R7": "PASS",
+        "R8": "REFER",
+        "R9": "PASS"
+      },
+      "outcome": "REFER"
+    },
+    {
+      "id": "H06",
+      "purpose": "Printed running balance does not add up",
+      "facts": {
+        "age_at_application": 35,
+        "age_at_maturity": 38,
+        "employment_months": 78,
+        "slip_net_pay": {
+          "2026-10": "62000.00",
+          "2026-11": "62000.00",
+          "2026-12": "62000.00"
+        },
+        "bank_salary_credits": {
+          "2026-10": "62000.00",
+          "2026-11": "62000.00",
+          "2026-12": "62000.00"
+        },
+        "observed_emis": [],
+        "declared_emis": [],
+        "bounce_dates": [],
+        "net_monthly_income": "62000.00",
+        "existing_emis": null,
+        "average_balance": null,
+        "bounce_count": null
+      },
+      "calculations": {
+        "proposed_emi": "8544.00",
+        "foir_percent": null,
+        "eligible_amount": null
+      },
+      "rules": {
+        "R1": "PASS",
+        "R2": "PASS",
+        "R3": "NOT_EVALUATED",
+        "R4": "NOT_EVALUATED",
+        "R5": "NOT_EVALUATED",
+        "R6": "PASS",
+        "R7": "PASS",
+        "R8": "REFER",
+        "R9": "REFER"
+      },
+      "outcome": "REFER"
+    },
+    {
+      "id": "H07",
+      "purpose": "Request above 12 times monthly income",
+      "facts": {
+        "age_at_application": 32,
+        "age_at_maturity": 37,
+        "employment_months": 64,
+        "slip_net_pay": {
+          "2026-10": "30000.00",
+          "2026-11": "30000.00",
+          "2026-12": "30000.00"
+        },
+        "bank_salary_credits": {
+          "2026-10": "30000.00",
+          "2026-11": "30000.00",
+          "2026-12": "30000.00"
+        },
+        "observed_emis": [],
+        "declared_emis": [],
+        "bounce_dates": [],
+        "net_monthly_income": "30000.00",
+        "existing_emis": "0.00",
+        "average_balance": "28375.00",
+        "bounce_count": 0
+      },
+      "calculations": {
+        "proposed_emi": "8609.00",
+        "foir_percent": "28.70",
+        "eligible_amount": "360000.00"
+      },
+      "rules": {
+        "R1": "PASS",
+        "R2": "PASS",
+        "R3": "PASS",
+        "R4": "PASS",
+        "R5": "PASS",
+        "R6": "PASS",
+        "R7": "REFER",
+        "R8": "PASS",
+        "R9": "PASS"
+      },
+      "outcome": "REFER"
+    }
+  ]
+}
