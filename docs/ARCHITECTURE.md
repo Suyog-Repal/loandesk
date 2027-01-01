@@ -1,6 +1,6 @@
 # LoanDesk architecture
 
-Status: the calculations, fact derivation and policy rules are implemented and tested, along with the project scaffolds. Everything else here is planned.
+Status: the calculations, policy rules, PDF reading, extraction with Groq and note drafting are implemented and tested, along with the project scaffolds. The database connection and Alembic are set up, without tables. Persistence, the API, interface, Gemini and deployment are planned.
 
 ## Overview
 
@@ -29,7 +29,7 @@ One frontend, one API and one database. There is no queue service, vector store 
 | --- | --- | --- |
 | 1. Parse | PyMuPDF | Text and word positions for each page |
 | 2. Extract | LLM | Slip fields, and transactions labelled salary, EMI, bounce or other, each with a quote |
-| 3. Verify | Code | Quotes and amounts found on the page, months complete, running balance adds up |
+| 3. Verify | Code | Quotes and amounts found on the page, every row read, labels fit the wording, months complete, running balance adds up |
 | 4. Calculate | Code | Income, EMIs, average balance, EMI, FOIR, eligible amount |
 | 5. Apply policy | Code | Nine results and one recommendation |
 | 6. Draft note | LLM | Prose from the results above, never from the documents |
@@ -38,7 +38,11 @@ One frontend, one API and one database. There is no queue service, vector store 
 
 **Evidence.** A quote is matched to its page after normalising spaces. The value is parsed from the quote by code and must equal the extracted value. A failed match makes the fact unverified. This proves the text exists, not that the label is right, so the officer still reviews.
 
-**Note check.** Every number in the drafted note must be in the assessment, and the note must state the same recommendation. If not, a template note is used and labelled as such.
+**Row checks.** The model sees one page at a time. Code then looks for lines with a date and two amounts that no extracted row covers, because a payment and its return cancel out and the running balance alone would not show that both were skipped. Debit or credit is taken from the change in the printed balance when that settles it. It also compares each label with the row's wording: a credit that says "return" or "insufficient" must be a bounce, and a debit that says "EMI" or "loan" must be an EMI. If a row is unconfirmed, skipped or doubtful, every figure from the statement becomes unavailable.
+
+**Transaction patterns.** Code lists points for the officer: salary moved out within three days, a large credit that is not salary, identical transactions, a balance below zero, and a salary credit that names neither salary nor the employer. They are not policy rules and do not change the recommendation.
+
+**Note check.** The model sees only the rule findings. Each figure it uses must come from a rule cited in the same sentence, with the same ₹ or % sign. The note must state the same recommendation and no other, name each rule that did not pass, and not suggest wrongdoing. Code writes the outcome and the key figures. If not, a template note is used and labelled as such.
 
 **Untrusted documents.** Text is sent as delimited data with no tools available to the model. Instruction-like text is detected by pattern and triggers R8. Detection can miss things. The main protection is that code, not the model, applies the policy.
 
@@ -46,10 +50,13 @@ One frontend, one API and one database. There is no queue service, vector store 
 
 ```python
 class LLMProvider(Protocol):
-    def complete(self, system: str, content: str, schema: type[T]) -> T: ...
+    name: str
+    model: str
+
+    def complete[T: BaseModel](self, system: str, content: str, schema: type[T]) -> T: ...
 ```
 
-An environment variable selects Groq or Gemini. Output is validated with Pydantic. A call has a timeout, up to two retries for temporary errors and one retry for invalid output. Switching provider is a configuration change, not automatic, so each result can be traced to one model. Provider, model and prompt version are saved with the results.
+An environment variable selects the provider. Only Groq is implemented; choosing Gemini gives a clear error. Output is validated with Pydantic. A call has a timeout, up to two retries for temporary errors, up to five short waits for a rate limit, and one retry for invalid output. If the page does not bear out an answer, the page is read once more and the same checks apply. Switching provider is a configuration change, not automatic, so each result can be traced to one model. Provider, model and prompt version are saved with the results.
 
 ## Retry-safe background processing
 
@@ -98,6 +105,10 @@ Vercel proxies `/api`, so the cookie is first-party. Child tables carry `workspa
 - Free model tiers may use submitted text to improve their services, which is another reason for synthetic data only.
 
 ## Database
+
+**Connection.** `app/db.py` reads `DATABASE_URL`. Connections to any host other than a local one use SSL. Neon suspends when idle, so the pool tests each connection before use and renews it after five minutes. Server-side prepared statements are off, because Neon's pooled address does not support them reliably. Errors shown or returned never include the address or credentials.
+
+**Planned tables**
 
 All tables have a UUID key and a creation time. Money is `NUMERIC(14,2)`.
 
@@ -174,9 +185,11 @@ Outcomes always have a word as well as a colour. The layout uses lines and spaci
 ## Repository
 
 ```text
-backend/app/underwriting/   calculations, facts, policy, models (no web, database or LLM code)
-backend/app/                main, config; later api, documents, llm, storage
+backend/app/underwriting/   calculations, facts, policy, patterns, models (no web, database or LLM code)
+backend/app/                main, config, db, documents (PDF), llm, extraction, notes, pipeline; later api, storage
 backend/policy/demo-1.0.json
+backend/migrations/         Alembic, no migrations yet
+backend/evaluate.py         development cases through the real model
 backend/tests/
 frontend/src/  pages, components, components/ui, lib
 data/          generate_pdfs.py, development, holdout

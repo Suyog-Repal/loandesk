@@ -104,7 +104,7 @@ def derive_facts(
     # Bank statement
     rows: list[Transaction] = []
     if statement is None:
-        statement_gap = "bank statement is missing"
+        statement_gap = "bank statement is missing or unreadable"
     else:
         rows = [r for r in statement.transactions if start <= r.date <= end]
         if statement.period_start > start or statement.period_end < end:
@@ -112,8 +112,10 @@ def derive_facts(
         elif not statement.all_pages_readable:
             statement_gap = "a bank statement page could not be read"
         else:
-            statement_gap = ""
-    unread, broken = ledger_problems(statement) if statement else ([], [])
+            statement_gap = "; ".join(statement.gaps)
+    # When rows are known to be unread or doubtful, a mismatch says nothing about the document itself.
+    complete = statement is not None and statement.all_pages_readable and not statement.gaps
+    unread, broken = ledger_problems(statement) if complete else ([], [])
     issues += broken
     # Without a complete, consistent ledger, rows may be absent, so "none found" would be a guess.
     ledger_gap = statement_gap or "; ".join(unread) or ("statement balances or dates do not add up" if broken else "")
@@ -122,7 +124,7 @@ def derive_facts(
     salary_gaps = [f"no salary credit identified in {m:%b %Y}" for m, total in credits.items() if not total]
     differing = [
         m for m, pay in slip_pay.items()
-        if credits[m] and abs(pay - credits[m]) * 100 > policy.max_salary_difference_percent * pay
+        if complete and credits[m] and abs(pay - credits[m]) * 100 > policy.max_salary_difference_percent * pay
     ]
     for m in differing:
         issues.append(f"Salary slip and bank credit differ by more than {policy.max_salary_difference_percent}% in {m:%b %Y}.")

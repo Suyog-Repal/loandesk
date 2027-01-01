@@ -3,12 +3,14 @@ import sys
 
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app import main
 
 
-def test_health():
-    response = TestClient(app).get("/api/health")
-    assert response.status_code == 200 and response.json()["status"] == "ok"
+def test_health(monkeypatch):
+    monkeypatch.setattr(main, "database_status", lambda: "unavailable")  # tests never touch the real database
+    response = TestClient(main.app).get("/api/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok", "database": "unavailable", "llm_provider": main.settings.llm_provider}
 
 
 def test_underwriting_does_not_load_web_or_database_code():

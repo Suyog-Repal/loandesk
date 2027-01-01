@@ -77,6 +77,7 @@ class Statement(Model):
     closing_balance: Money | None
     all_pages_readable: bool
     transactions: tuple[Transaction, ...]  # oldest first
+    gaps: tuple[str, ...] = ()  # why the rows may be incomplete or wrong
     has_instruction_text: bool = False
 
     @model_validator(mode="after")
