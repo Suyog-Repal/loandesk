@@ -48,8 +48,15 @@ dialog.drawer[open] { animation-name: slide; }
 :is(.enter, .reveal) > :nth-child(3) { animation-delay: .16s; }
 :is(.enter, .reveal) > :nth-child(4) { animation-delay: .24s; }
 :is(.enter, .reveal) > :nth-child(n + 5) { animation-delay: .32s; }
+/* A line that draws itself towards the next step, or under a finding. */
+.reveal[data-shown] .draw { transform-origin: left; animation: grow .7s .35s cubic-bezier(.2, .7, .2, 1) backwards; }
+.reveal[data-shown] .draw-down { transform-origin: top; animation: grow-down .7s .35s cubic-bezier(.2, .7, .2, 1) backwards; }
+.found { animation: found .5s .75s ease-out backwards; }
+.settle { animation: rise .5s 1.05s cubic-bezier(.2, .7, .2, 1) backwards; }
 @media print { .reveal[data-waiting] > * { opacity: 1; } }
 @media (prefers-reduced-motion: no-preference) { html:has(.landing) { scroll-behavior: smooth; } }
+@keyframes grow-down { from { transform: scaleY(0); } }
+@keyframes found { from { background-color: transparent; outline-color: transparent; } }
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
 @keyframes fade { from { opacity: 0; } }
 @keyframes grow { from { transform: scaleX(0); } }
