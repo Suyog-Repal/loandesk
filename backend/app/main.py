@@ -73,6 +73,7 @@ async def only_through_the_proxy(request: Request, call_next):
         if not secrets.compare_digest(sent.encode(), secret.get_secret_value().encode()):
             return errors.error_response(403, "not_through_proxy", "Open LoanDesk at its web address. The API does not take direct requests.")
     response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("Cache-Control", "no-store")  # the proxy's cache must never keep one visitor's data
     return response
 

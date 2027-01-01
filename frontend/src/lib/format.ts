@@ -11,6 +11,10 @@ export const time = (iso: string) => moment.format(new Date(iso))
 export const clockTime = (iso: string) => clock.format(new Date(iso))
 /** What an officer types, such as ₹3,00,000, as the API wants it. */
 export const plain = (text: string) => text.replace(/[₹,\s]/g, '')
+export const duration = (seconds: number) => {
+  const whole = Math.round(seconds)
+  return whole < 60 ? `${seconds < 10 ? seconds.toFixed(1) : whole} s` : `${Math.floor(whole / 60)} min ${whole % 60} s`
+}
 export const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`
 
 export function timeAgo(iso: string, now = Date.now()) {

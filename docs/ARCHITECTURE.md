@@ -127,6 +127,9 @@ No other page loads anything from Google. Without `GOOGLE_CLIENT_ID`, sign-in is
 
 - PDF only, checked by content as well as name. Up to 5 MB and 20 pages each, and 8 files per application. Page content may unpack to at most 2 MB, so a small file cannot use up the server's memory.
 - Up to 25 applications per workspace.
+- **Uploads.** Before MuPDF opens a file, code adds up what it would unpack to and the size every image claims. A 2 KB PDF can otherwise take over a gigabyte of memory. Images over 16 million pixels, and the JPEG 2000 and JBIG2 formats, are refused. The same check runs before a page is drawn.
+- **Storage.** One address may upload 30 MB a day, and uploads stop at 300 MB in all, because the free database holds 500 MB.
+- **Browser rules.** `vercel.json` sends a Content Security Policy with every page. It allows scripts only from LoanDesk and Google's sign-in, and no other site may show LoanDesk in a frame.
 - Processing limits per workspace, per IP address and per day overall. Sign-in attempts are limited per address too, and failed ones count. Counts are kept in Postgres so restarts do not reset them. The overall limit is 60 files, more than Groq alone could serve, so that it does not stop the fallback. Trying again after both providers failed does not count towards it, but does count for the workspace and address.
 - Encrypted, damaged or image-only PDFs get a clear message.
 - Logs contain IDs, steps and timings. They never contain document text, names or model prompts.
@@ -196,7 +199,7 @@ All routes are under `/api`. Errors use one shape: `{"error": {"code", "message"
 | `/dashboard` | Dashboard: counts by stage, recent applications and activity, underwriting figures, sample applicants |
 | `/applications` | The whole queue, with search, status filter, sorting and deletion. The view is kept in the address |
 | `/applications/new` | Applicant details, then documents |
-| `/applications/:id` | Workspace with six sections: documents, extracted facts beside their source page, financial assessment, policy checks, decision note and audit history. The decision note section also holds the editor and the final decision |
+| `/applications/:id` | Workspace with a collapsible "AI processing details" line (provider, model, time and fallback reason per stage, from the stored run) and six sections: documents, extracted facts beside their source page, financial assessment, policy checks, decision note and audit history. The decision note section also holds the editor and the final decision |
 | `/policy` | The nine rules, their limits from the API, precedence and formulas |
 
 Each application is in one stage: approved, referred or rejected once the officer has decided, processing while a run is active, and otherwise pending. Pending therefore includes files that failed or are ready to decide.

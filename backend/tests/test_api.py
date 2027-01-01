@@ -224,6 +224,20 @@ def test_unusable_files_are_refused(browser, content, status, code):
     assert browser.view(app_id)["documents"] == []
 
 
+def test_uploads_are_limited_by_size_per_address_and_in_all(browser, monkeypatch):
+    app_id, kb = browser.create(), -(-SLIP.stat().st_size // 1024)
+    monkeypatch.setattr(settings, "max_stored_mb", 0)
+    refused(browser.upload(app_id, SLIP), 503, "storage_full")
+    monkeypatch.setattr(settings, "max_stored_mb", 300)
+    monkeypatch.setattr(settings, "daily_upload_mb_per_ip", 1)
+    sql("delete from usage_counters")
+    assert browser.upload(app_id, SLIP).status_code == 201
+    assert sql("select count from usage_counters where scope like 'upload-kb:%'")[0][0] == kb
+    sql("update usage_counters set count = :n where scope like 'upload-kb:%'", n=1024 - 1)
+    other = Browser()  # a new workspace does not help
+    refused(other.upload(other.create(), BANK), 429, "limit_reached")
+
+
 def test_upload_rules(browser, monkeypatch):
     app_id = browser.create()
     refused(browser.upload(app_id, SLIP, synthetic_confirmed="false"), 422, "confirmation_required")

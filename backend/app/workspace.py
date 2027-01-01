@@ -98,11 +98,11 @@ def client_scope(purpose: str, request: Request) -> str:
     return f"{purpose}:ip:{hashed(request.client.host if request.client else 'unknown')}"
 
 
-def spend(db: Session, scope: str, limit: int, message: str) -> None:
-    """Counts one use today, or refuses. Counts live in the database so that a restart does not reset them."""
-    statement = insert(UsageCounter).values(scope=scope, day=datetime.now(UTC).date(), count=1)
+def spend(db: Session, scope: str, limit: int, message: str, amount: int = 1) -> None:
+    """Counts a use today, or refuses. Counts live in the database so that a restart does not reset them."""
+    statement = insert(UsageCounter).values(scope=scope, day=datetime.now(UTC).date(), count=amount)
     statement = statement.on_conflict_do_update(
-        index_elements=["scope", "day"], set_={"count": UsageCounter.count + 1}, where=UsageCounter.count < limit,
+        index_elements=["scope", "day"], set_={"count": UsageCounter.count + amount}, where=UsageCounter.count + amount <= limit,
     ).returning(UsageCounter.count)
     if db.scalar(statement) is None:
         raise ApiError(429, "limit_reached", message)

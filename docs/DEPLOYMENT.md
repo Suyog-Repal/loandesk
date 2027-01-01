@@ -43,6 +43,7 @@ Choose **New > Blueprint** and select the repository. Render reads `render.yaml`
 | `DAILY_RUNS` | Optional, 60. Files all visitors together can process in a day. One workspace can start 10 and one address 15 |
 | `COOKIE_SECURE` | `true` |
 | `SIGN_IN_DAYS` | Optional, 14. How long a sign-in lasts |
+| `DAILY_UPLOAD_MB_PER_IP`, `MAX_STORED_MB` | Optional, 30 and 300. Raise the second only with a larger database |
 | `FORWARDED_ALLOW_IPS` | `*` |
 
 Render sets `PORT` itself. Wait for the first deploy, then open `https://loandesk-8583.onrender.com/api/health`. It should show `"status":"ok"` and `"database":"ok"`.
@@ -99,6 +100,8 @@ The client secret is not used. Do not copy it anywhere. Vercel needs no new vari
 | "Sign-in is not set up on this server" | `GOOGLE_CLIENT_ID` is missing on Render |
 | Google says the origin is not allowed, or shows no account list | The web address is missing from Authorized JavaScript origins, or was added only just now |
 | "Google sign-in could not be confirmed" | `GOOGLE_CLIENT_ID` belongs to another client, or the browser blocks cookies. The log names the check that failed |
+| "The demonstration's storage is full" | Uploaded files have reached `MAX_STORED_MB`. Guest work is deleted after 30 days without use |
+| The browser console names the Content Security Policy | Something new loads from another site. Add that address to the policy in `frontend/vercel.json` |
 | No sample applicants | `data/development` is missing from the deploy. Check that Root directory is empty |
 
 ## Why it is set up this way

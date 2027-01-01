@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     daily_runs_per_workspace: int = 10
     daily_sessions_per_ip: int = 50
     daily_sign_ins_per_ip: int = 50
+    # Files are kept in the database, and Neon's free plan holds 500 MB in all.
+    daily_upload_mb_per_ip: int = 30
+    max_stored_mb: int = 300
     max_applications: int = 25
     max_documents: int = 8
 

@@ -13,6 +13,7 @@ import { Facts } from '../components/workspace/Facts'
 import { Financials } from '../components/workspace/Financials'
 import { History } from '../components/workspace/History'
 import { PolicyChecks } from '../components/workspace/PolicyChecks'
+import { ProcessingDetails } from '../components/workspace/ProcessingDetails'
 import { Progress } from '../components/workspace/Progress'
 import { SourceViewer, type Source } from '../components/workspace/SourceViewer'
 import { post, sendBody, type ApplicationDetail, type Policy } from '../lib/api'
@@ -70,7 +71,7 @@ function Workspace({ id }: { id: string }) {
         {a.status !== 'decided' && <><Button variant="outline" disabled={busy} onClick={() => setDialog('edit')}><PencilLine aria-hidden />Edit details</Button>
           {(a.status !== 'failed' || start.error) && <Button variant={assessment?.is_current ? 'outline' : 'primary'} busy={start.busy || busy} disabled={documents.length === 0} onClick={() => start.run()}>
             {busy ? 'Processing' : a.status === 'assessed' ? 'Process again' : a.status === 'failed' ? 'Try again' : 'Process documents'}</Button>}
-          {a.status === 'assessed' && assessment?.is_current && section !== 'note' && <ButtonLink to="?section=note" replace preventScrollReset>Decide</ButtonLink>}</>}</div>
+          {a.status === 'assessed' && assessment?.is_current && section !== 'note' && <ButtonLink to="?section=note" replace preventScrollReset className="max-sm:order-first max-sm:basis-full">Decide</ButtonLink>}</>}</div>
     </div>
     <dl className="mt-6 grid grid-cols-2 gap-x-8 gap-y-3 border-t border-line pt-4 text-sm sm:flex sm:flex-wrap">{details.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-soft">{label}</dt><dd className="font-semibold wrap-anywhere">{value}</dd></div>)}</dl>
 
@@ -78,6 +79,8 @@ function Workspace({ id }: { id: string }) {
       {busy && run && <Progress run={run} />}
       {a.status === 'failed' && !start.error && <ErrorState onRetry={() => start.run()}>{run?.error_message ?? 'Processing did not finish.'}</ErrorState>}
       {assessment && !assessment.is_current && !busy && <p className="rounded-md bg-refer-tint px-4 py-3 text-sm font-medium text-refer">The details, documents or lending policy have changed since these results. Process the documents again to bring them up to date.</p>}</div>
+
+    {assessment && <ProcessingDetails assessment={assessment} run={run} />}
 
     <nav aria-label="Sections" className="sticky top-16 z-5 -mx-4 mt-7 mb-8 flex gap-1 overflow-x-auto border-b border-line bg-ground px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">{(Object.keys(sections) as Section[]).map(s =>
       <Link key={s} to={`?section=${s}`} replace preventScrollReset aria-current={s === section ? 'page' : undefined}

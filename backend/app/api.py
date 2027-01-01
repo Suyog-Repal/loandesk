@@ -202,6 +202,9 @@ def _add_application(db: Session, workspace: Workspace, values: dict, **details)
 
 
 def _add_document(db: Session, row: ApplicationRow, type: str, filename: str, content: bytes, pages: int) -> DocumentRow:
+    # shortcut: two uploads at once can pass the limit together by one file each, which the margin below 500 MB allows for.
+    if (db.scalar(select(func.sum(DocumentRow.size))) or 0) + len(content) > settings.max_stored_mb * 1024 * 1024:
+        raise ApiError(503, "storage_full", "The demonstration's storage is full. Delete applications you no longer need, or try again later.")
     document = DocumentRow(
         workspace_id=row.workspace_id, application_id=row.id, type=type, filename=filename,
         sha256=hashlib.sha256(content).hexdigest(), size=len(content), page_count=pages, content=content,
@@ -319,7 +322,7 @@ def delete_application(db: Db, workspace: Owner, application_id: uuid.UUID) -> N
 
 @router.post("/applications/{application_id}/documents", tags=["Documents"], summary="Upload a PDF", status_code=201)
 def upload_document(
-    db: Db, row: Editable, file: Annotated[UploadFile, File(description="A text PDF, up to 5 MB and 20 pages.")],
+    db: Db, request: Request, row: Editable, file: Annotated[UploadFile, File(description="A text PDF, up to 5 MB and 20 pages.")],
     type: Annotated[DocumentType, Form()],
     synthetic_confirmed: Annotated[bool, Form(description="Must be true: the document is synthetic, not a real person's.")],
 ) -> DocumentView:
@@ -341,6 +344,9 @@ def upload_document(
         raise ApiError(409, "duplicate_document", "This file has already been uploaded.")
     if type == "bank_statement" and any(d.type == type for d in existing):
         raise ApiError(409, "statement_exists", "There is already a bank statement. Remove it first.")
+    spend(
+        db, client_scope("upload-kb", request), settings.daily_upload_mb_per_ip * 1024,
+        f"This address has uploaded its {settings.daily_upload_mb_per_ip} MB for today.", amount=-(-len(content) // 1024))
     name = "".join(c for c in (file.filename or "") if unicodedata.category(c)[0] != "C").replace("\\", "/").rsplit("/", 1)[-1].strip()
     document = _add_document(db, row, type, name[-150:] or "document.pdf", content, pages)
     db.commit()

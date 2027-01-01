@@ -1,3 +1,4 @@
+import re
 import zlib
 from datetime import date
 from decimal import Decimal as D
@@ -102,15 +103,55 @@ def test_an_evidence_box_lands_on_its_text_in_the_page_image(rotation):
     assert dark and all(x0 <= x <= x1 and y0 <= y <= y1 for x, y in dark)
 
 
-def packed(content, filters=b"/FlateDecode"):
-    """A one-page PDF around a compressed page description."""
-    body = zlib.compress(content, 9)
+def stream(content, about=b"", filters=b""):
+    return b"<<%s/Length %d%s>>stream\n%s\nendstream" % (about, len(content), filters and b"/Filter" + filters, content)
+
+
+def packed(content, filters=b"/FlateDecode", *extra, resources=b""):
+    """A one-page PDF around a compressed page description. Extra objects start at number 6."""
     objects = [
         b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Kids[3 0 R]/Count 1>>",
-        b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F 5 0 R>>>>>>",
-        b"<</Length %d/Filter %s>>stream\n%s\nendstream" % (len(body), filters, body), b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>",
+        b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 4 0 R/Resources<</Font<</F 5 0 R>>%s>>>>" % resources,
+        stream(zlib.compress(content, 9), filters=filters), b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>", *extra,
     ]
-    return b"%PDF-1.4\n" + b"".join(b"%d 0 obj\n%s\nendobj\n" % item for item in enumerate(objects, 1)) + b"trailer<</Size 6/Root 1 0 R>>"
+    return b"%PDF-1.4\n" + b"".join(b"%d 0 obj\n%s\nendobj\n" % item for item in enumerate(objects, 1)) + b"trailer<</Size %d/Root 1 0 R>>" % (len(objects) + 1)
+
+
+WORD = b"BT /F 8 Tf 40 700 Td (SBI BI /word) Tj ET\n"
+
+
+def inline(side, before=b""):
+    pixels = zlib.compress(bytes(min(side, 100) ** 2))  # a large one is a false claim, which the check must not test by decoding
+    return b"q 50 0 0 50 50 100 cm BI %s/W %d /H %d /CS /G /BPC 8 /F /Fl ID %s EI Q\n" % (before, side, side, pixels)
+
+
+def image(side, claimed=None, filters=b"/DCTDecode"):
+    """A JPEG with one size in the PDF and another in its own header."""
+    jpeg = bytearray(pymupdf.Pixmap(pymupdf.csGRAY, (0, 0, 16, 16), False).tobytes("jpeg"))
+    at = next(re.finditer(rb"\xff[\xc0-\xc2]\x00\x0b", bytes(jpeg))).start()
+    jpeg[at + 5:at + 9] = (claimed or side).to_bytes(2) * 2
+    return stream(bytes(jpeg), b"/Type/XObject/Subtype/Image/Width %d/Height %d/ColorSpace/DeviceGray/BitsPerComponent 8" % (side, side), filters)
+
+
+DRAW, NAMED = b"q 50 0 0 50 50 100 cm /I Do Q", b"/XObject<</I 6 0 R>>"
+
+
+@pytest.mark.parametrize("content", [
+    packed(WORD + inline(25_000)), packed(WORD + inline(25_000, b"%ID \n")), packed(WORD + inline(25_000, b"/X (ID )")),
+    packed(WORD + b"BI"), packed(WORD + inline(25_000, b"/X/" + b"y" * 3000)),
+    packed(WORD + b"/Pattern cs /P scn 50 50 400 400 re f", b"/FlateDecode", stream(inline(25_000), b"/PatternType 1/PaintType 1/TilingType 1/BBox[0 0 9 9]/XStep 9/YStep 9/Resources<<>>"), resources=b"/Pattern<</P 6 0 R>>"),
+    *(packed(WORD + DRAW, b"/FlateDecode", i, resources=NAMED) for i in (image(25_000), image(16, 25_000), image(16, filters=b"[/FlateDecode/DCTDecode]"), image(16, filters=b"/JPXDecode"))),
+])
+def test_an_image_that_claims_a_huge_size_is_refused_when_read_and_when_drawn(content):
+    for use in (lambda: parse_pdf("f.pdf", content), lambda: render_page(content, 1)):
+        with pytest.raises(DocumentError, match="too much content"):
+            use()
+
+
+def test_ordinary_images_are_accepted():
+    content = packed(WORD + inline(60) + DRAW, b"/FlateDecode", image(16), resources=NAMED)
+    assert parse_pdf("f.pdf", content)[0].words[0].text == "SBI"
+    assert render_page(content, 1).startswith(b"\x89PNG")
 
 
 def test_a_small_file_that_unpacks_to_a_huge_page_is_refused():

@@ -3,7 +3,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { routes } from './App'
 import { problems, type Values } from './components/ApplicationForm'
-import type { ApplicationDetail, Fact } from './lib/api'
+import type { ApplicationDetail, Fact, ModelCall } from './lib/api'
 import { policyRules } from './lib/policy'
 import { documentWindow } from './lib/requirements'
 
@@ -12,7 +12,7 @@ const salary = 'Salary slip and bank credit differ by more than 10% in Dec 2026.
 const file = (): ApplicationDetail => ({
   application: { id: 'a1', name: 'Kavita Nair', date_of_birth: '1990-01-01', employer: 'Pench Textiles', application_date: '2027-01-04', requested_amount: '250000.00', tenure_months: 36, declared_emis: [], status: 'assessed', created_at: '2027-01-04T05:00:00Z' },
   documents: [{ id: 'd1', type: 'bank_statement', filename: 'statement.pdf', size: 20000, page_count: 2 }],
-  run: { id: 'r1', status: 'succeeded', step: null, backup_model: null, attempt: 1, error_message: null, created_at: '2027-01-04T05:00:00Z' },
+  run: { id: 'r1', status: 'succeeded', step: null, backup_model: null, attempt: 1, error_message: null, created_at: '2027-01-04T05:00:00Z', finished_at: '2027-01-04T05:01:12Z' },
   facts: [
     fact({ key: 'net_monthly_income', value: '40000.00', extracted_value: '40000.00', differences: [{ message: salary, settled: false }], evidence: [{ document: 'd1', page: 2, quote: '30-12-2026 SALARY 40,000.00', box: [59.5, 84.2, 119, 168.4] }] }),
     fact({ key: 'average_balance', value: null, extracted_value: null, status: 'missing', reason: 'bank statement is missing or unreadable' }), fact({}),
@@ -21,7 +21,7 @@ const file = (): ApplicationDetail => ({
     id: 's1', is_current: true, policy_version: 'demo-1.0', recommendation: 'REFER', observations: [], problems: [], instruction_evidence: [],
     calculations: { proposed_emi: '8544.00', net_monthly_income: '40000.00', foir_percent: null, affordable_amount: null, eligible_amount: null },
     rules: [{ rule_id: 'R4', name: 'Bounced payments', result: 'REFER', threshold: 'At most 1', actual: '2', explanation: '2 in 3 months.' }, { rule_id: 'R5', name: 'Average balance', result: 'NOT_EVALUATED', threshold: 'At least ₹8,544', actual: null, explanation: 'Could not be checked.' }],
-    draft_note: 'Draft recommendation: Refer', note_source: 'model', note_fallback_reason: null, provider: 'groq', model: 'm', created_at: '2027-01-04T05:00:00Z',
+    draft_note: 'Draft recommendation: Refer', note_source: 'model', note_fallback_reason: null, provider: 'groq and gemini', model: 'm', model_calls: [], created_at: '2027-01-04T05:00:00Z',
   },
   officer_note: null, decision: null,
 })
@@ -110,6 +110,26 @@ test('a template note says so, and why', async () => {
 
 const decide = async () => within(await screen.findByRole('form', { name: 'Your decision' }))
 const decisions = () => bodies('POST /applications/a1/decision')
+
+test('the processing details show who answered in each stage, and why the backup did', async () => {
+  const call = (stage: ModelCall['stage'], provider: string, seconds: number, fallback_reason: string | null = null): ModelCall => ({ stage, provider, model: provider + '-m', seconds, fallback_reason })
+  view.assessment!.model_calls = [call('salary_slip', 'groq', 1.25), call('salary_slip', 'groq', 2), call('bank_statement', 'groq', 3), call('bank_statement', 'gemini', 61, 'usage limit reached')]
+  Object.assign(view.assessment!, { note_source: 'template', note_fallback_reason: 'No language model is available right now.' })
+  open()
+  const details = (await screen.findByText('AI processing details')).closest('details')!
+  expect(details.open).toBe(false)
+  expect(details.querySelector('summary')!.textContent).toContain('4 model answers in 1 min 7 s, backup model used')
+  const rows = within(details).getAllByRole('listitem', { hidden: true }).map(r => r.textContent)
+  expect(rows).toEqual(['Salary slipsGroq groq-mAnswers: 2Time: 3.3 sNot needed', 'Bank statementGroq groq-mAnswers: 1Time: 3.0 sNot needed',
+    'Bank statementGemini gemini-mAnswers: 1Time: 1 min 1 sBackup used because: Usage limit reached', 'Decision noteNo model answered'])
+  expect(details.textContent).toContain('Reason: No language model is available right now.')
+  expect(details.textContent).toContain('The whole run took 1 min 12 s')
+  cleanup()
+  view.assessment!.model_calls = [] // stored before each stage was recorded
+  view.run = { ...view.run!, status: 'failed' }
+  open()
+  expect((await screen.findByText(/processed before LoanDesk recorded each stage/)).closest('details')!.textContent).not.toContain('whole run')
+})
 
 test('a decision needs a choice, a reason to override, and a confirmation', async () => {
   open('note')

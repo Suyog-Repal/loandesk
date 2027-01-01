@@ -71,7 +71,7 @@ export function Shell() {
           <AccountMenu session={session} />
         </div>
       </header>
-      <p role="note" className="border-b border-[#ead9b4] bg-refer-tint px-4 py-2 text-[0.8125rem] font-medium text-refer sm:px-6 lg:px-8">Demonstration only. Upload synthetic documents, never real ones.</p>
+      <aside aria-label="Demonstration"><p role="note" className="border-b border-[#ead9b4] bg-refer-tint px-4 py-2 text-[0.8125rem] font-medium text-refer sm:px-6 lg:px-8">Demonstration only. Upload synthetic documents, never real ones.</p></aside>
       <main id="main" ref={main} tabIndex={-1} className="mx-auto w-full max-w-[84rem] flex-1 px-4 py-8 outline-none sm:px-6 lg:px-8 lg:py-10"><div key={pathname} className="fade"><Outlet /></div></main>
     </div>
     {samples && <SampleDialog onClose={() => setSamples(false)} />}

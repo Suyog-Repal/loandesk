@@ -13,6 +13,8 @@ from app.underwriting.models import Model
 
 MAX_BYTES, MAX_PAGES = 5 * 1024 * 1024, 20
 MAX_UNPACKED = 2 * 1024 * 1024  # page content after decompression. A full statement page needs about 50 KB
+MAX_UNPACKED_FILE = 32 * 1024 * 1024  # everything but images, fonts included
+MAX_PIXELS = 16_000_000  # one image. A page scanned at 400 dots per inch has 15 million
 _MUPDF = threading.Lock()  # MuPDF is not thread safe, and uploads are checked while a run may be reading
 pymupdf.TOOLS.mupdf_display_errors(False)
 pymupdf.TOOLS.mupdf_display_warnings(False)
@@ -98,19 +100,80 @@ def render_page(content: bytes, number: int) -> bytes:
     with _MUPDF, pymupdf.open(stream=content, filetype="pdf") as pdf:
         if not 1 <= number <= len(pdf):
             raise DocumentError("The document has no such page.")
+        if not _unpacks_within_limit(pdf):  # files stored before this check existed
+            raise DocumentError("The PDF holds too much content to show safely.")
         page = pdf[number - 1]
         page.set_rotation(0)  # word positions ignore rotation, so the image must too
         scale = min(2, 3400 / max(page.rect.width, page.rect.height))
         return page.get_pixmap(matrix=pymupdf.Matrix(scale, scale), alpha=False).tobytes("png")
 
 
+_JPEG_SIZE = re.compile(rb"\xff[\xc0-\xc3\xc5-\xc7\xc9-\xcb\xcd-\xcf]...(..)(..)", re.S)
+_INLINE_IMAGE = re.compile(rb"(?<![A-Za-z/])BI[\s\0]*(?:[/%]|\Z)")
+
+
+def _inline_images_are_small(content: bytes) -> bool:
+    """MuPDF unpacks these whole, even to read the text around them. Anything unusual in the description is refused."""
+    for start in _INLINE_IMAGE.finditer(content):
+        about = re.match(rb"([^%(]{0,2000}?)[\s\0]ID(?=[\s\0])", content[start.start() + 2:start.start() + 2100])
+        if not about:
+            return False
+        sizes = sorted(int(n) for n in re.findall(rb"\d+", about[1]))[-2:]
+        if len(sizes) == 2 and sizes[0] * sizes[1] > MAX_PIXELS:
+            return False
+    return True
+
+
+def _image_is_small(doc: pymupdf.Document, pdf, xref: int) -> bool | None:
+    """Judged by the sizes it claims, without decoding it. None when the stream is not an image."""
+    mu = pymupdf.mupdf
+    obj = mu.pdf_new_indirect(pdf, xref, 0)
+
+    def number(*names: str) -> int:
+        return max(mu.pdf_to_int(mu.pdf_dict_gets(obj, name)) for name in names)
+
+    def filters(name: str) -> list[str]:
+        value = mu.pdf_dict_gets(obj, name)
+        return [mu.pdf_to_name(mu.pdf_array_get(value, i)) for i in range(mu.pdf_array_len(value))] or [mu.pdf_to_name(value)]
+
+    if not (pixels := number("Width", "W") * number("Height", "H")):
+        return None
+    if pixels > MAX_PIXELS:
+        return False
+    for names in (filters("Filter"), filters("F")):
+        if {"JPXDecode", "JBIG2Decode"} & {*names}:  # these hold a size of their own, which is hard to read safely
+            return False
+        if {"DCTDecode", "DCT"} & {*names}:  # so does a JPEG, and the decoder believes that one
+            if len(names) > 1:
+                return False
+            sizes = _JPEG_SIZE.findall(doc.xref_stream_raw(xref))
+            if any(int.from_bytes(h) * int.from_bytes(w) > MAX_PIXELS for h, w in sizes):
+                return False
+    return True
+
+
 def _unpacks_within_limit(doc: pymupdf.Document) -> bool:
-    """A 50 KB file can hold 16 MB of page content, and reading that takes a gigabyte of memory. This counts without keeping it."""
+    """A 2 KB file can claim an image, or hold page content, that takes a gigabyte of memory to open. This counts without keeping it."""
     # shortcut: a form drawn many times counts once per page, run parsing in a memory-limited process if that is ever abused.
-    left, pdf = MAX_UNPACKED, pymupdf._as_pdf_document(doc)
+    pdf = pymupdf._as_pdf_document(doc)
+
+    def size(xref: int, limit: int) -> int:
+        return pymupdf.mupdf.fz_skip(pymupdf.mupdf.pdf_open_stream_number(pdf, xref), limit + 1)
+
+    left = MAX_UNPACKED_FILE
+    for xref in range(1, doc.xref_length()):
+        if not doc.xref_is_stream(xref):
+            continue
+        small = _image_is_small(doc, pdf, xref)
+        if small is None:
+            left -= size(xref, left)
+            small = left >= 0 and _inline_images_are_small(doc.xref_stream(xref))
+        if not small:
+            return False
+    left = MAX_UNPACKED
     for page in doc:
         for xref in {*page.get_contents(), *(form[0] for form in page.get_xobjects())}:
-            left -= pymupdf.mupdf.fz_skip(pymupdf.mupdf.pdf_open_stream_number(pdf, xref), left + 1)
+            left -= size(xref, left)
             if left < 0:
                 return False
     return True
@@ -128,7 +191,7 @@ def parse_pdf(name: str, content: bytes) -> list[Page]:
             if len(doc) > MAX_PAGES:
                 raise DocumentError(f"The PDF has more than {MAX_PAGES} pages.")
             if not _unpacks_within_limit(doc):
-                raise DocumentError("The PDF holds too much content to read safely.")
+                raise DocumentError("The PDF holds too much content, or an image that is too large, to read safely.")
             pages = [Page(name, n, page.get_text("words")) for n, page in enumerate(doc, 1)]
     except DocumentError:
         raise
