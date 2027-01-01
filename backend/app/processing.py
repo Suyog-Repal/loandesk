@@ -47,7 +47,6 @@ class Claim(NamedTuple):
     run_id: uuid.UUID
     attempt: int
     application_id: uuid.UUID
-    workspace_id: uuid.UUID
 
 
 def can_be_claimed():
@@ -123,7 +122,9 @@ class RecordedLLM:
         call = self._note_call(schema)
         with open_session() as db:
             db.execute(insert(ModelAnswer).values(
-                workspace_id=c.workspace_id, application_id=c.application_id, key=key, answer={"answer": answer.model_dump(mode="json"), "call": call},
+                # Looked up now, because a guest who signs in meanwhile takes the application to another workspace.
+                workspace_id=select(ApplicationRow.workspace_id).where(ApplicationRow.id == c.application_id).scalar_subquery(),
+                application_id=c.application_id, key=key, answer={"answer": answer.model_dump(mode="json"), "call": call},
             ).on_conflict_do_nothing())
             db.commit()
         return answer
@@ -134,7 +135,7 @@ def _claim(run_id: uuid.UUID) -> Claim | None:
         found = db.execute(
             update(Run).where(Run.id == run_id, can_be_claimed(), Run.attempt < MAX_ATTEMPTS)
             .values(status="running", attempt=Run.attempt + 1, lease_expires_at=func.now() + LEASE)
-            .returning(Run.id, Run.attempt, Run.application_id, Run.workspace_id)
+            .returning(Run.id, Run.attempt, Run.application_id)
         ).one_or_none()
         db.commit()
         if found:

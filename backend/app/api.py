@@ -11,7 +11,7 @@ from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import processing
+from app import auth, processing
 from app.config import settings
 from app.documents import MAX_BYTES, MAX_PAGES, DocumentError, parse_pdf, render_page
 from app.errors import ApiError, ErrorBody
@@ -19,15 +19,15 @@ from app.review import COUNTS, corrections_in_use, latest_corrections, reassess,
 from app.samples import samples
 from app.schemas import (
     Activity, ActivityItem, ApplicationDetail, ApplicationIn, ApplicationList, ApplicationPatch, ApplicationSummary, ApplicationView, AssessmentView,
-    AuditView, CorrectionView, DecisionIn, DecisionView, DifferenceView, DocumentType, DocumentView, FactIn, FactKey, FactView, NoteIn, NoteView,
-    RunView, SampleList, SampleView, SessionView, Status,
+    AuditView, CorrectionView, DecisionIn, DecisionView, DifferenceView, DocumentType, DocumentView, FactIn, FactKey, FactView, NonceView, NoteIn, NoteView,
+    RunView, SampleList, SampleView, SessionView, SignInIn, Status, UserView,
 )
 from app.tables import (
-    ApplicationRow, AssessmentRow, AuditEvent, DecisionRow, DocumentRow, FactCorrection, FactRow, Run, Workspace,
+    ApplicationRow, AssessmentRow, AuditEvent, DecisionRow, DocumentRow, FactCorrection, FactRow, Run, User, Workspace,
 )
 from app.underwriting.models import Application
 from app.underwriting.policy import Policy, load_policy
-from app.workspace import Db, Owner, client_scope, resume_or_create, spend
+from app.workspace import Db, Owner, client_scope, resume_or_create_guest, signed_in, spend, workspace_of
 
 router = APIRouter(prefix="/api", responses={"4XX": {"model": ErrorBody, "description": "Refused. The code says why."}})
 NOTICE = "Demonstration only. Upload synthetic documents, never real ones."
@@ -114,11 +114,39 @@ def columns(application: Application) -> dict:
 
 # Session
 
-@router.post("/session", tags=["Session"], summary="Create or resume the anonymous workspace")
+def held(db: Session, workspace: Workspace) -> int:
+    return db.scalar(select(func.count()).select_from(ApplicationRow).where(ApplicationRow.workspace_id == workspace.id))
+
+
+@router.post("/session", tags=["Session"], summary="Resume the signed-in session, or create or resume a guest workspace")
 def start_session(db: Db, request: Request, response: Response) -> SessionView:
-    """Sets an HttpOnly cookie. Whoever holds the cookie holds the workspace; a lost cookie cannot be recovered."""
-    _, created = resume_or_create(db, request, response)
-    return SessionView(created=created, expires_after_days=settings.workspace_days, notice=NOTICE)
+    """A guest gets an HttpOnly cookie. Whoever holds it holds the workspace; a lost cookie cannot be recovered."""
+    session, created = signed_in(db, request), False
+    if session:
+        workspace = workspace_of(db, session.user_id)
+    else:
+        workspace, created = resume_or_create_guest(db, request, response)
+    return SessionView(
+        created=created, expires_after_days=settings.workspace_days, notice=NOTICE, applications=held(db, workspace),
+        user=UserView.model_validate(db.get(User, session.user_id)) if session else None, google_client_id=settings.google_client_id,
+    )
+
+
+@router.post("/auth/nonce", tags=["Session"], summary="Prepare this browser for Google sign-in")
+def start_sign_in(request: Request, response: Response) -> NonceView:
+    """Give the nonce to Google's button. Only the browser that asked for it can then use the ID token."""
+    return NonceView(nonce=auth.nonce_for(request, response))
+
+
+@router.post("/auth/google", tags=["Session"], summary="Sign in with a Google ID token", status_code=204)
+def sign_in(db: Db, request: Request, response: Response, body: SignInIn) -> None:
+    """Creates the account the first time. Guest work is moved only if `bring_guest_work` is true and this browser holds the guest cookie."""
+    auth.sign_in(db, request, response, body.credential, body.bring_guest_work)
+
+
+@router.post("/auth/logout", tags=["Session"], summary="Sign out of this browser", status_code=204)
+def sign_out(db: Db, request: Request, response: Response) -> None:
+    auth.sign_out(db, request, response)
 
 
 # Applications
@@ -162,9 +190,9 @@ def activity(db: Db, workspace: Owner, limit: Annotated[int, Query(ge=1, le=100)
 
 def _add_application(db: Session, workspace: Workspace, values: dict, **details) -> ApplicationRow:
     application = checked(values)
-    db.get(Workspace, workspace.id, with_for_update=True)  # two requests at once must not both pass the limit
-    used = db.scalar(select(func.count()).select_from(ApplicationRow).where(ApplicationRow.workspace_id == workspace.id))
-    if used >= settings.max_applications:
+    if db.get(Workspace, workspace.id, with_for_update=True) is None:  # two requests at once must not both pass the limit
+        raise ApiError(401, "no_session", "This workspace has just been moved into an account.")
+    if held(db, workspace) >= settings.max_applications:
         raise ApiError(409, "too_many_applications", f"A workspace holds up to {settings.max_applications} applications. Delete one first.")
     row = ApplicationRow(workspace_id=workspace.id, **columns(application))
     db.add(row)

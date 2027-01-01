@@ -60,10 +60,28 @@ class View(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class UserView(View):
+    name: str
+    email: str
+    created_at: datetime
+
+
 class SessionView(View):
     created: bool
-    expires_after_days: int = Field(description="The workspace is deleted after this many days without use.")
+    expires_after_days: int = Field(description="A guest workspace is deleted after this many days without use.")
     notice: str
+    applications: int = Field(description="How many the workspace holds.")
+    user: UserView | None = Field(description="Null for a guest.")
+    google_client_id: str | None = Field(description="For Google's button. Null when sign-in is not set up.")
+
+
+class NonceView(View):
+    nonce: str
+
+
+class SignInIn(Model):
+    credential: str = Field(min_length=1, max_length=4096, description="The ID token from Google's button.")
+    bring_guest_work: bool = Field(default=False, description="Move the applications of this browser's guest workspace into the account.")
 
 
 class OpenRule(View):
@@ -218,7 +236,7 @@ class ApplicationDetail(BaseModel):
 
 class AuditView(View):
     id: uuid.UUID
-    actor: Literal["officer", "system"] = Field(description="'officer' is whoever holds the workspace. There are no accounts yet.")
+    actor: Literal["officer", "system"] = Field(description="'officer' is the account's owner, or whoever held the guest workspace.")
     action: str
     details: dict[str, Any]
     created_at: datetime

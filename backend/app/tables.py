@@ -37,17 +37,37 @@ class Owned(Identified):
 
 
 def owned(*extra, sibling: tuple[str, str] | None = None) -> tuple:
-    keys = [ForeignKeyConstraint(["application_id", "workspace_id"], ["applications.id", "applications.workspace_id"], ondelete="CASCADE")]
+    keys = [ForeignKeyConstraint(
+        ["application_id", "workspace_id"], ["applications.id", "applications.workspace_id"],
+        ondelete="CASCADE", onupdate="CASCADE")]  # an application moves to another workspace with everything in it
     if sibling:  # a row of the same application
         column, table = sibling
         keys.append(ForeignKeyConstraint([column, "application_id"], [f"{table}.id", f"{table}.application_id"], ondelete="CASCADE"))
     return (*keys, *extra)
 
 
-class Workspace(Identified, Base):
-    """Owns applications. Sign-in can later add a nullable user_id here without touching the other tables."""
-    __tablename__ = "workspaces"
+class User(Identified, Base):
+    __tablename__ = "users"
+    google_sub: Mapped[str] = mapped_column(unique=True)  # Google's permanent id. An email address can change hands
+    email: Mapped[str]
+    name: Mapped[str]
+    last_sign_in_at: Mapped[datetime] = mapped_column(Moment, server_default=CLOCK)
+
+
+class UserSession(Identified, Base):
+    """One signed-in browser. Deleting the row signs it out."""
+    __tablename__ = "user_sessions"
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     token_hash: Mapped[str] = mapped_column(unique=True)
+    expires_at: Mapped[datetime] = mapped_column(Moment, index=True)
+
+
+class Workspace(Identified, Base):
+    """Owns applications. Belongs to a user, or to whoever holds the guest cookie."""
+    __tablename__ = "workspaces"
+    __table_args__ = (CheckConstraint("(user_id IS NULL) <> (token_hash IS NULL)", name="one_owner"),)
+    token_hash: Mapped[str | None] = mapped_column(unique=True)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True)
     last_seen_at: Mapped[datetime] = mapped_column(Moment, server_default=CLOCK, index=True)
 
 

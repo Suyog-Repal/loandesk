@@ -64,7 +64,7 @@ def test_an_unused_workspace_expires_with_everything_in_it(browser):
     assert sql("SELECT count(*) FROM documents")[0][0] == 0
 
 
-PUBLIC = {"/api/session", "/api/policy", "/api/health", "/api/health/live", "/api/samples"}
+PUBLIC = {"/api/session", "/api/auth/nonce", "/api/auth/google", "/api/auth/logout", "/api/policy", "/api/health", "/api/health/live", "/api/samples"}
 BODIES = {
     "PATCH": {"name": "Other"}, "facts": {"value": "1", "reason": "test"},
     "note": {"assessment_id": str(uuid.uuid4()), "text": "x"}, "decision": {"assessment_id": str(uuid.uuid4()), "outcome": "APPROVE"},

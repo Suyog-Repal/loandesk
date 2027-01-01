@@ -52,7 +52,8 @@ app = FastAPI(
         "Reads synthetic salary slips and bank statements, applies a synthetic lending policy and drafts a decision note. "
         "A credit officer makes the decision.\n\n"
         "**Demonstration only. Upload synthetic documents, never real ones.**\n\n"
-        "Call `POST /api/session` first. It sets a cookie that identifies an anonymous workspace, and every other route works within it. "
+        "Call `POST /api/session` first. It sets a cookie that identifies a guest workspace, and every other route works within it. "
+        "Signing in with Google gives an account with its own workspace instead. "
         'Errors have one shape: `{"error": {"code", "message"}}`. Amounts are text, such as `"25000.00"`.'
     ),
 )

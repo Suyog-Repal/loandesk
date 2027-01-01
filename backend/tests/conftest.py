@@ -53,7 +53,7 @@ def documents(raw, application_date):
 @pytest.fixture(scope="session", autouse=True)
 def no_real_services():
     """The tests must never use the database or keys in .env."""
-    for name in ("database_url", "direct_database_url", "groq_api_key", "gemini_api_key"):
+    for name in ("database_url", "direct_database_url", "groq_api_key", "gemini_api_key", "google_client_id"):
         setattr(settings, name, None)
 
 

@@ -1,6 +1,6 @@
 # LoanDesk architecture
 
-Status: the calculations, policy rules, PDF reading, extraction with Groq or Gemini and note drafting are implemented and tested, along with the project scaffolds. The database, anonymous workspaces, background processing and REST API are implemented and tested. The interface is implemented, from the dashboard to the final decision. The API runs on Render, with the web app configured for Vercel. Gemini, accounts and Docker Compose are planned.
+Status: the calculations, policy rules, PDF reading, extraction with Groq or Gemini and note drafting are implemented and tested, along with the project scaffolds. The database, guest workspaces, Google sign-in, background processing and REST API are implemented and tested. The interface is implemented, from the dashboard to the final decision. The API runs on Render, with the web app configured for Vercel. Gemini, accounts and Docker Compose are planned.
 
 ## Overview
 
@@ -89,33 +89,45 @@ Work runs inside the API process, with its state in the database. A run can stop
 
 The open page polls for status, which also triggers recovery. If nobody has the page open and the service is asleep, recovery waits for the next request.
 
-## Anonymous workspaces
+## Workspaces and accounts
 
-There are no accounts in this phase. **Try Demo** on the landing page opens the dashboard directly.
+Every application belongs to one workspace. A workspace belongs either to a guest or to an account, and the database enforces that it is exactly one of the two. **Try Demo** opens the dashboard as a guest, with no sign-in.
 
-1. On load, the app calls `POST /api/session`. If there is no valid cookie, the API creates a workspace and sets one.
-2. The cookie holds a random 256-bit token and is `HttpOnly`, `Secure` and `SameSite=Lax`. Only its hash is stored.
+1. On load, the app calls `POST /api/session`. It resumes the signed-in session, or the guest workspace, or creates a new guest workspace.
+2. Both cookies hold a random 256-bit token and are `HttpOnly`, `Secure` and `SameSite=Lax`. Only the hash of a token is stored.
 3. One FastAPI dependency, `current_workspace`, turns the cookie into a workspace. Every data route needs it.
 4. Every query filters by `workspace_id`. Another workspace's record returns 404, the same as one that does not exist.
 5. Requests that change data also check the `Origin` header. `ALLOWED_ORIGINS` lists the web app's address.
 6. When `PROXY_SECRET` is set, the API answers only requests that carry it, apart from its health checks. Vercel adds it.
 
-Vercel proxies `/api`, so the cookie is first-party. Child tables carry `workspace_id` too, with composite foreign keys, so the database refuses a link across workspaces.
+Vercel proxies `/api`, so the cookies are first-party. Child tables carry `workspace_id` too, with composite foreign keys, so the database refuses a link across workspaces.
 
-**Limits of this approach, stated in the app and README**
+**Signing in**
 
-- Whoever holds the cookie holds the workspace. Clearing cookies loses access, and there is no recovery.
-- The history can say what was decided and when, but not who decided. It shows "Anonymous officer".
-- Workspaces are deleted after 30 days without use. The period is configurable.
+1. The sign-in page asks for a nonce. The API puts a secret in an `HttpOnly` cookie and returns only its hash.
+2. Google's button returns an ID token that Google has signed, with that hash inside.
+3. `app/auth.py` checks the token with Google's `google-auth` library: signature, audience, issuer and expiry. Then it compares the nonce with the cookie, so a stolen token, or one planted to sign somebody in to another person's account, is useless in any other browser.
+4. The account is found by Google's permanent ID (`sub`), never by email address, because an address can change hands.
+5. The browser gets a new LoanDesk session for 14 days. Google's token is not stored or used again. Signing out deletes the session, so a copied cookie stops working too.
+
+No other page loads anything from Google. Without `GOOGLE_CLIENT_ID`, sign-in is off and guests are not affected.
+
+**Bringing guest work along.** The sign-in page offers it when the browser has guest applications, and the officer can untick it. It needs the guest cookie and a valid sign-in in the same request. A new account takes over the whole workspace. An account that already has one gets the applications added: the foreign keys use `ON UPDATE CASCADE`, so changing `workspace_id` on an application moves its documents, facts, decisions and history in the same transaction. The guest cookie then stops working. A file being processed carries on. If everything together would pass the limit of 25, nothing changes and the officer is told. The history notes the move.
+
+**When a sign-in ends** the API answers `signed_out`, never with a guest workspace, so an officer does not carry on in the wrong place unawares. Signing in or out reloads other open tabs.
+
+**Limits, stated in the app where they matter**
+
+- Whoever holds the guest cookie holds the guest workspace. Clearing cookies loses it. It is deleted after 30 days without use. Account workspaces are kept.
+- One account is one officer. There are no teams, roles or shared workspaces, and the history says "Officer", not a name.
+- There is no button yet to delete an account or to sign out everywhere.
 - The app cannot tell whether a document is synthetic. It relies on the notice and the confirmation at upload.
-
-**Adding accounts later.** Add a `users` table and a nullable `user_id` on `workspaces`, and change how `current_workspace` finds the workspace. Routes and services keep receiving a workspace. Roles would be another dependency. None of this is built now.
 
 ## Public access protection
 
 - PDF only, checked by content as well as name. Up to 5 MB and 20 pages each, and 8 files per application. Page content may unpack to at most 2 MB, so a small file cannot use up the server's memory.
 - Up to 25 applications per workspace.
-- Processing limits per workspace, per IP address and per day overall. Counts are kept in Postgres so restarts do not reset them. The overall limit is 60 files, more than Groq alone could serve, so that it does not stop the fallback. Trying again after both providers failed does not count towards it, but does count for the workspace and address.
+- Processing limits per workspace, per IP address and per day overall. Sign-in attempts are limited per address too, and failed ones count. Counts are kept in Postgres so restarts do not reset them. The overall limit is 60 files, more than Groq alone could serve, so that it does not stop the fallback. Trying again after both providers failed does not count towards it, but does count for the workspace and address.
 - Encrypted, damaged or image-only PDFs get a clear message.
 - Logs contain IDs, steps and timings. They never contain document text, names or model prompts.
 - Free model tiers may use submitted text to improve their services, which is another reason for synthetic data only.
@@ -130,7 +142,9 @@ All tables have a UUID key and a creation time. Money is `NUMERIC(14,2)`.
 
 | Table | Main columns |
 | --- | --- |
-| `workspaces` | token_hash (unique), last_seen_at |
+| `users` | google_sub (unique), email, name, last_sign_in_at |
+| `user_sessions` | user_id, token_hash (unique), expires_at |
+| `workspaces` | user_id or token_hash (each unique, exactly one set), last_seen_at |
 | `applications` | workspace_id, applicant details, declared_emis (null means not answered), requested_amount, tenure_months, application_date, status, officer_note |
 | `documents` | workspace_id, application_id, type, filename, sha256, content, page_count |
 | `processing_runs` | workspace_id, application_id, status, step, attempt, lease_expires_at, result, error_code, error_message |
@@ -150,7 +164,10 @@ All routes are under `/api`. Errors use one shape: `{"error": {"code", "message"
 
 | Route | Purpose |
 | --- | --- |
-| `POST /session` | Create or resume the anonymous workspace |
+| `POST /session` | Resume the signed-in session, or create or resume a guest workspace. Says who is signed in |
+| `POST /auth/nonce` | Prepare this browser for Google sign-in |
+| `POST /auth/google` | Sign in with a Google ID token, and bring guest work along if asked |
+| `POST /auth/logout` | Sign out of this browser |
 | `GET /applications` | Queue with status filter, and for each current assessment its FOIR and the rules that did not pass |
 | `GET /activity` | Recent events across the workspace |
 | `GET /samples` | The eleven development applicants. Needs no session |
@@ -217,7 +234,7 @@ Outcomes always have a word as well as a colour. The layout uses lines and spaci
 
 ```text
 backend/app/underwriting/   calculations, facts, policy, patterns, models (no web, database or LLM code)
-backend/app/                main, api, schemas, workspace, errors; processing, review; tables, db; documents (PDF), llm, extraction, notes, pipeline
+backend/app/                main, api, schemas, workspace, auth, errors; processing, review; tables, db; documents (PDF), llm, extraction, notes, pipeline
 backend/policy/demo-1.0.json
 backend/migrations/         Alembic
 backend/evaluate.py         development and hold-out cases through the real model

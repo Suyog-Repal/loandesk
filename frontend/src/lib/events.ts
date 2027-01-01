@@ -10,6 +10,7 @@ export function describe({ action, details }: AuditItem, count: number) {
   switch (action) {
     case 'application_created': return 'Application created'
     case 'application_updated': return 'Applicant details changed'
+    case 'moved_to_account': return 'Moved into an account'
     case 'document_added': return plural(count, 'document') + ' added'
     case 'document_removed': return plural(count, 'document') + ' removed'
     case 'processing_started': return 'Processing started'

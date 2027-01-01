@@ -1,4 +1,4 @@
-import { ArrowRight, CircleAlert, FileMinus, FilePlus, FilePen, Gavel, NotebookPen, PencilLine, Play, Scale, UserPen } from 'lucide-react'
+import { ArrowRight, CircleAlert, FileMinus, FilePlus, FilePen, Gavel, LogIn, NotebookPen, PencilLine, Play, Scale, UserPen } from 'lucide-react'
 import type { AuditItem, FactKey, Outcome } from '../../lib/api'
 import { describe, grouped } from '../../lib/events'
 import { factValue } from '../../lib/facts'
@@ -13,7 +13,7 @@ const outcome = (value: unknown) => value === 'APPROVE' || value === 'REFER' || 
 const fields: Record<string, string> = { name: 'name', date_of_birth: 'date of birth', employer: 'employer', application_date: 'application date', requested_amount: 'amount', tenure_months: 'tenure', declared_emis: 'existing EMIs' }
 const icons: Record<string, typeof Play> = {
   application_created: FilePen, application_updated: UserPen, document_added: FilePlus, document_removed: FileMinus, processing_started: Play, processing_completed: Scale,
-  processing_failed: CircleAlert, fact_corrected: PencilLine, fact_confirmed: PencilLine, note_saved: NotebookPen, decision_recorded: Gavel,
+  processing_failed: CircleAlert, fact_corrected: PencilLine, fact_confirmed: PencilLine, note_saved: NotebookPen, moved_to_account: LogIn, decision_recorded: Gavel,
 }
 
 /** previous is what the policy suggested before this event, so a reassessment can show what it changed. */
@@ -31,6 +31,7 @@ function Detail({ item: { action, details: d }, previous }: { item: AuditItem; p
       {text(d.override_reason) && <p>Reason: {text(d.override_reason)}</p>}</>
   }
   const line = action === 'application_updated' && Array.isArray(d.fields) ? `Changed: ${d.fields.map(f => fields[f] ?? f).join(', ')}. Earlier results no longer apply.`
+    : action === 'moved_to_account' ? 'Everything before this was done as a guest.'
     : action === 'document_removed' ? 'Earlier results no longer apply.' : action === 'application_created' && d.sample ? `From sample ${d.sample}.`
       : action === 'processing_completed' && d.model ? `Documents read by ${d.model}.${d.fallback_reason ? ` A backup model stepped in. Cause: ${d.fallback_reason}.` : ''}` : action === 'processing_failed' ? `Cause: ${String(d.code).replaceAll('_', ' ')}.` : null
   return line && <p>{line}</p>
@@ -48,7 +49,7 @@ export function History({ id, version }: { id: string; version: string }) {
     const day = date(entry.item.created_at)
     if (days.at(-1)?.day === day) days.at(-1)!.entries.push(entry); else days.push({ day, entries: [entry] })
   }
-  return <section><SectionHead title="Audit history">Newest first. Entries cannot be edited. There are no accounts yet, so an officer is whoever holds this workspace.</SectionHead>
+  return <section><SectionHead title="Audit history">Newest first. Entries cannot be edited. The officer is the owner of the account, or whoever used this browser as a guest.</SectionHead>
     {error && !data ? <ErrorState onRetry={reload}>{error}</ErrorState> : !data ? <Skeleton rows={5} label="Loading the history" />
       : days.map(({ day, entries }) => <section key={day} aria-label={day} className="mb-8"><h3 className="mb-2 text-sm font-semibold">{day}</h3>
         <ol className="divide-y divide-line border-y border-line text-sm">{entries.map(({ item, count }) => { const Icon = icons[item.action] ?? FilePen, final = item.action === 'decision_recorded'

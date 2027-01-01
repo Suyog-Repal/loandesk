@@ -32,14 +32,13 @@ function Header() {
       <a href="#top" className="flex justify-self-start rounded-md"><Brand /></a>
       <nav aria-label="Main" className="flex items-center gap-9 max-md:hidden">{sections.map(s =>
         <a key={s.href} href={s.href} className="relative py-2 text-[0.9375rem] font-medium text-soft transition-colors after:absolute after:inset-x-0 after:bottom-1 after:h-px after:origin-left after:scale-x-0 after:bg-plum after:transition-transform after:duration-200 hover:text-ink hover:after:scale-x-100">{s.label}</a>)}</nav>
-      {/* Account actions. Sign-in will sit beside Try Demo. */}
       <div className="flex items-center gap-2.5 justify-self-end">
-        <TryDemo />
+        <ButtonLink to="/sign-in" variant="quiet" className="max-md:hidden">Sign in</ButtonLink><TryDemo />
         <button ref={toggle} type="button" aria-expanded={open} aria-controls="menu" aria-label={open ? 'Close menu' : 'Open menu'} onClick={() => setOpen(!open)} className="-mr-2 grid size-10 place-items-center rounded-md hover:bg-ink/5 md:hidden">{open ? <X size={20} aria-hidden /> : <Menu size={20} aria-hidden />}</button>
       </div>
     </div>
     <div id="menu" inert={!open} className={'absolute inset-x-0 top-full grid overflow-hidden bg-ground transition-[grid-template-rows,box-shadow] duration-250 ease-out md:hidden ' + (open ? 'grid-rows-[1fr] shadow-[0_1px_0_var(--color-line),0_16px_24px_-16px_rgb(53_32_47/.35)]' : 'grid-rows-[0fr]')}>
-      <nav aria-label="Menu" className="min-h-0 overflow-hidden"><ul className="divide-y divide-line px-5 pb-3">{sections.map(s => <li key={s.href}><a href={s.href} onClick={() => setOpen(false)} className="block py-3.5 font-medium">{s.label}</a></li>)}</ul></nav></div>
+      <nav aria-label="Menu" className="min-h-0 overflow-hidden"><ul className="divide-y divide-line px-5 pb-3">{sections.map(s => <li key={s.href}><a href={s.href} onClick={() => setOpen(false)} className="block py-3.5 font-medium">{s.label}</a></li>)}<li><Link to="/sign-in" className="block py-3.5 font-medium">Sign in</Link></li></ul></nav></div>
   </header>
 }
 

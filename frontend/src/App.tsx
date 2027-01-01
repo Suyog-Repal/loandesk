@@ -6,6 +6,7 @@ import { Dashboard } from './pages/Dashboard'
 import { Landing } from './pages/Landing'
 import { LendingPolicy } from './pages/LendingPolicy'
 import { NewApplication } from './pages/NewApplication'
+import { SignIn } from './pages/SignIn'
 
 function NotFound() {
   return <><h1 className="text-3xl font-semibold tracking-tight">Page not found</h1>
@@ -18,7 +19,7 @@ function Crash() {
     <a href="/dashboard" className="font-semibold text-plum underline underline-offset-4">Reload LoanDesk</a></main>
 }
 
-export const routes = [{ path: '/', element: <Landing />, errorElement: <Crash /> }, {
+export const routes = [{ path: '/', element: <Landing />, errorElement: <Crash /> }, { path: '/sign-in', element: <SignIn />, errorElement: <Crash /> }, {
   element: <Shell />, errorElement: <Crash />, children: [
     { path: '/dashboard', element: <Dashboard /> },
     { path: '/applications', element: <Applications /> },

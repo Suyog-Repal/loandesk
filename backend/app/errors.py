@@ -22,8 +22,8 @@ class ErrorBody(BaseModel):
 
 
 class ApiError(Exception):
-    def __init__(self, status: int, code: str, message: str):
-        self.status, self.code, self.message = status, code, message
+    def __init__(self, status: int, code: str, message: str, clear_cookie: str | None = None):
+        self.status, self.code, self.message, self.clear_cookie = status, code, message, clear_cookie
 
 
 def error_response(status: int, code: str, message: str) -> JSONResponse:
@@ -41,7 +41,10 @@ def where(error: BaseException) -> str:
 def install(app: FastAPI) -> None:
     @app.exception_handler(ApiError)
     def api_error(_: Request, error: ApiError):
-        return error_response(error.status, error.code, error.message)
+        response = error_response(error.status, error.code, error.message)
+        if error.clear_cookie:
+            response.delete_cookie(error.clear_cookie)
+        return response
 
     @app.exception_handler(RequestValidationError)
     def invalid(_: Request, error: RequestValidationError):

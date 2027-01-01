@@ -1,3 +1,5 @@
+import { leave } from './leave'
+
 export type Status = 'draft' | 'processing' | 'assessed' | 'failed' | 'decided'
 export type Outcome = 'APPROVE' | 'REFER' | 'REJECT'
 export type RuleResult = 'PASS' | 'NOT_EVALUATED' | 'REFER' | 'REJECT'
@@ -108,6 +110,15 @@ export interface ApplicationDetail {
   decision: { assessment_id: string; outcome: Outcome; final_note: string; override_reason: string | null; created_at: string } | null
 }
 
+/** google_client_id is null when sign-in is not set up. applications counts what the workspace held when the page loaded. */
+export interface Session {
+  created: boolean
+  expires_after_days: number
+  applications: number
+  user: { name: string; email: string; created_at: string } | null
+  google_client_id: string | null
+}
+
 export class ApiError extends Error {
   constructor(readonly code: string, message: string) { super(message) }
 }
@@ -127,23 +138,35 @@ async function send(path: string, init?: RequestInit): Promise<unknown> {
   throw new ApiError(detail?.code ?? 'unavailable', detail?.message ?? 'The server is not responding. It may be starting up, which can take a minute.')
 }
 
-// One workspace request for the whole page, however many parts of it ask for data at once.
-let session: Promise<unknown> | null = null
-function startSession() {
-  session ??= send('/session', { method: 'POST' }).catch(error => { session = null; throw error })
+// One session request for the whole page, however many parts of it ask for data at once.
+let session: Promise<Session> | null = null
+export function getSession() {
+  session ??= (send('/session', { method: 'POST' }) as Promise<Session>).catch(error => { session = null; throw error })
   return session
 }
 
-/** Every call waits for the anonymous workspace, and asks for a new one if it has expired. */
+let ended = false
+/** An officer whose sign-in ended must not carry on as a guest. Something being saved stays on screen, with the reason. */
+function signedOut(init?: RequestInit): never {
+  ended = true
+  if (!init?.method) leave('/sign-in?ended')
+  throw new ApiError('signed_out', 'Your sign-in has ended, so this was not saved. Copy anything you need, then reload the page and sign in again.')
+}
+
+/** Every call waits for the session. A guest whose workspace has expired gets a new one. */
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const used = startSession()
-  await used
+  if (ended) signedOut(init)
+  const used = getSession()
+  let who: Session | undefined
   try {
+    who = await used
     return await send(path, init) as T
   } catch (error) {
-    if (!(error instanceof ApiError) || error.code !== 'no_session') throw error
+    const code = error instanceof ApiError && error.code
+    if (code === 'signed_out' || (code === 'no_session' && who?.user)) signedOut(init)
+    if (code !== 'no_session') throw error
     if (session === used) session = null
-    await startSession()
+    await getSession()
     return await send(path, init) as T
   }
 }
