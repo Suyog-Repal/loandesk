@@ -1,0 +1,43 @@
+# Render Blueprint for the API. Steps are in docs/DEPLOYMENT.md.
+services:
+  - type: web
+    name: loandesk-api
+    runtime: python
+    plan: free
+    region: singapore # beside the Neon database
+    # No rootDir: the API reads the sample applicants from data/, which is outside backend/.
+    buildCommand: pip install -r backend/requirements.txt -c backend/constraints.txt
+    # The free plan has no pre-deploy step, so migrations run here. They do nothing when already applied.
+    # exec lets Render's stop signal reach the API. One process, because each one runs its own processing queue.
+    startCommand: cd backend && python -m alembic upgrade head && exec python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /api/health/live
+    autoDeployTrigger: commit
+    buildFilter:
+      paths:
+        - backend/**
+        - data/development/**
+        - render.yaml
+      ignoredPaths:
+        - backend/tests/**
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.7
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_DATABASE_URL
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: ALLOWED_ORIGINS # a JSON list
+        sync: false
+      - key: PROXY_SECRET # copy the generated value to Vercel
+        generateValue: true
+      - key: LLM_PROVIDER
+        value: groq
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-120b
+      # Believes X-Forwarded-For. Safe only together with PROXY_SECRET, because Vercel writes that header itself.
+      - key: FORWARDED_ALLOW_IPS
+        value: "*"
+      - key: COOKIE_SECURE
+        value: "true"

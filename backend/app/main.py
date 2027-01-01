@@ -1,9 +1,9 @@
-import logging
+import secrets
+import threading
 from contextlib import asynccontextmanager
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
-from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException
 
 from app import api, errors, processing
@@ -16,12 +16,12 @@ MAX_BODY = MAX_BYTES + 64 * 1024  # a full-size PDF and the form around it
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    stop = threading.Event()
     if settings.database_url:
-        try:
-            processing.resume_unfinished()
-        except (SQLAlchemyError, ValueError) as error:  # the health route reports it, and each request tries again
-            logging.getLogger("loandesk").error("could not resume unfinished runs: %s", errors.where(error))
+        threading.Thread(target=processing.recover, args=(stop,), name="recovery", daemon=True).start()
     yield
+    stop.set()
+    processing.release()
 
 
 class LimitBody:
@@ -61,6 +61,21 @@ app.include_router(api.router)
 app.add_middleware(LimitBody)
 
 
+HEALTH = ("/api/health", "/api/health/live")
+
+
+@app.middleware("http")
+async def only_through_the_proxy(request: Request, call_next):
+    secret = settings.proxy_secret
+    if secret and request.url.path.startswith("/api/") and request.url.path not in HEALTH:
+        sent = request.headers.get("x-proxy-secret", "")
+        if not secrets.compare_digest(sent.encode(), secret.get_secret_value().encode()):
+            return errors.error_response(403, "not_through_proxy", "Open LoanDesk at its web address. The API does not take direct requests.")
+    response = await call_next(request)
+    response.headers.setdefault("Cache-Control", "no-store")  # the proxy's cache must never keep one visitor's data
+    return response
+
+
 @app.middleware("http")
 async def same_origin(request: Request, call_next):
     """A page on another site must not change data with this browser's cookie."""
@@ -69,6 +84,12 @@ async def same_origin(request: Request, call_next):
         if origin not in settings.allowed_origins and urlsplit(origin).netloc != request.headers.get("host"):
             return errors.error_response(403, "wrong_origin", "Requests from this site are not allowed.")
     return await call_next(request)
+
+
+@app.get("/api/health/live", tags=["Reference"], summary="Whether the API is running")
+def live() -> dict[str, str]:
+    """For the host's check every few seconds. It leaves the database alone, so that Neon can sleep."""
+    return {"status": "ok"}
 
 
 @app.get("/api/health", tags=["Reference"], summary="API and database status")

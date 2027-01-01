@@ -184,8 +184,13 @@ def _attempt(claim: Claim) -> None:
     _save(claim, underwrite(application, documents, RecordedLLM(provider, claim), load_policy()))
 
 
+_current: Claim | None = None  # what this process is working on
+
+
 def process_run(run_id: uuid.UUID) -> None:
+    global _current
     while claim := _claim(run_id):
+        _current = claim
         stop = threading.Event()
         beat = threading.Thread(target=_beat, args=(claim, stop), daemon=True)
         beat.start()
@@ -201,7 +206,21 @@ def process_run(run_id: uuid.UUID) -> None:
                 db.execute(update(Run).where(*_held(claim)).values(status="queued"))
                 db.commit()
         finally:
+            _current = None
             stop.set()
+
+
+def release() -> None:
+    """Hands the current run back at shutdown, so that the next process need not wait for the lease to expire."""
+    claim = _current
+    if claim is None:
+        return
+    try:
+        with open_session() as db:
+            db.execute(update(Run).where(*_held(claim)).values(status="queued"))
+            db.commit()
+    except SQLAlchemyError as error:  # the lease expires instead
+        log.error("could not release run %s: %s", claim.run_id, where(error))
 
 
 # One worker, because the free model tier allows roughly one file a minute and MuPDF is not thread safe.
@@ -237,8 +256,23 @@ def submit(run_id: uuid.UUID) -> None:
             _worker.start()
 
 
-def resume_unfinished() -> None:
+def resume_unfinished() -> bool:
+    """Returns whether any run is still unfinished, including those another process holds."""
     with open_session() as db:
-        run_ids = db.scalars(select(Run.id).where(can_be_claimed()).order_by(Run.created_at)).all()
-    for run_id in run_ids:
-        submit(run_id)
+        runs = db.execute(select(Run.id, can_be_claimed()).where(Run.status.in_(("queued", "running"))).order_by(Run.created_at)).all()
+    for run_id, claimable in runs:
+        if claimable:
+            submit(run_id)
+    return bool(runs)
+
+
+def recover(stop: threading.Event) -> None:
+    """Runs at startup. After a quick restart the old process's lease is still valid, so this looks again until nothing is left."""
+    while True:
+        try:
+            unfinished = resume_unfinished()
+        except (SQLAlchemyError, ValueError) as error:
+            log.error("could not resume unfinished runs: %s", where(error))
+            unfinished = True
+        if not unfinished or stop.wait(LEASE.total_seconds()):
+            return

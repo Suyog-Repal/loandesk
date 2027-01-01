@@ -64,7 +64,7 @@ def test_an_unused_workspace_expires_with_everything_in_it(browser):
     assert sql("SELECT count(*) FROM documents")[0][0] == 0
 
 
-PUBLIC = {"/api/session", "/api/policy", "/api/health", "/api/samples"}
+PUBLIC = {"/api/session", "/api/policy", "/api/health", "/api/health/live", "/api/samples"}
 BODIES = {
     "PATCH": {"name": "Other"}, "facts": {"value": "1", "reason": "test"},
     "note": {"assessment_id": str(uuid.uuid4()), "text": "x"}, "decision": {"assessment_id": str(uuid.uuid4()), "outcome": "APPROVE"},
@@ -109,6 +109,19 @@ def test_the_database_itself_refuses_links_across_workspaces(browser):
         sql("""INSERT INTO decisions (id, workspace_id, application_id, assessment_id, outcome, final_note)
                SELECT gen_random_uuid(), workspace_id, id, :s, 'APPROVE', 'x' FROM applications WHERE id = :a""",
             s=theirs["assessment"]["id"], a=app_id)
+
+
+def test_only_the_proxy_can_reach_the_api_when_a_secret_is_set(browser, monkeypatch):
+    monkeypatch.setattr(settings, "proxy_secret", SecretStr("s3cret"))
+    for headers in ({}, {"x-proxy-secret": ""}, {"x-proxy-secret": "wrong"}, {"x-proxy-secret": "\u00e9".encode()}):
+        refused(browser.get("/api/applications", headers=headers), 403, "not_through_proxy")
+    assert browser.get("/api/applications", headers={"x-proxy-secret": "s3cret"}).status_code == 200
+    assert browser.get("/api/health/live").status_code == 200
+
+
+def test_no_shared_cache_may_keep_a_response(browser):
+    paths = ("/api/applications", "/api/policy", "/api/applications/nope")
+    assert [browser.get(p).headers["cache-control"] for p in paths] == ["no-store"] * 3
 
 
 @pytest.mark.parametrize("origin, allowed", [

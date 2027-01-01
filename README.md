@@ -51,5 +51,6 @@ To rebuild the PDFs, run `backend\.venv\Scripts\python data\generate_pdfs.py` fr
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
+- [Deployment to Render and Vercel](docs/DEPLOYMENT.md)
 - [Lending policy and formulas](docs/LENDING_POLICY.md)
 - [Synthetic dataset](docs/DATASET.md)

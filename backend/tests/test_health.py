@@ -13,6 +13,11 @@ def test_health(monkeypatch):
     assert response.json() == {"status": "ok", "database": "unavailable", "llm_provider": main.settings.llm_provider}
 
 
+def test_the_hosts_check_does_not_touch_the_database(monkeypatch):
+    monkeypatch.setattr(main, "database_status", lambda: 1 / 0)
+    assert TestClient(main.app).get("/api/health/live").json() == {"status": "ok"}
+
+
 def test_underwriting_does_not_load_web_or_database_code():
     code = (
         "import sys, app.underwriting.policy, app.underwriting.facts;"

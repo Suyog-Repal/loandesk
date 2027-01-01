@@ -16,6 +16,9 @@ class Settings(BaseSettings):
 
     cookie_secure: bool = True
     allowed_origins: list[str] = ["http://localhost:5173"]  # besides the API's own address
+    # Set when the API sits behind the web app's proxy, which sends it as X-Proxy-Secret. Without it, anyone could
+    # call the API directly and make up the address that the per-visitor limits count.
+    proxy_secret: SecretStr | None = None
     workspace_days: int = 30
 
     # The free model tier allows about 100 calls a day, and one run uses five or more.

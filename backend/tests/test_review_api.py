@@ -147,6 +147,43 @@ def test_startup_picks_up_unfinished_runs(browser, server):
     assert server.submitted == [uuid.UUID(run_id)]
 
 
+def test_a_quick_restart_looks_again_until_the_old_lease_ends(browser, server):
+    run_id = uuid.UUID(browser.process(browser.filled(), run=False)["id"])
+    assert processing._claim(run_id)  # the old process held it, and was killed
+    server.submitted.clear()
+    waits = []
+
+    class Stop:
+        def wait(self, seconds):
+            waits.append(seconds)
+            if len(waits) == 1:
+                assert server.submitted == []
+                sql("UPDATE processing_runs SET lease_expires_at = now() - interval '1 second'")
+            else:
+                assert server.submitted == [run_id]
+                processing.process_run(run_id)
+
+    processing.recover(Stop())
+    assert waits == [90, 90] and sql("SELECT status FROM processing_runs")[0][0] == "succeeded"
+
+
+def test_shutting_down_hands_the_run_back_at_once(browser, server):
+    app_id = browser.filled()
+    run_id = uuid.UUID(browser.process(app_id, run=False)["id"])
+
+    class ShutsDown(FakeLLM):
+        def complete(self, *args):
+            processing.release()
+            return super().complete(*args)
+
+    server.llm = ShutsDown()
+    processing.process_run(run_id)  # the old worker notices that it no longer holds the run
+    assert sql("SELECT status, attempt FROM processing_runs")[0] == ("queued", 1)
+    server.llm = FakeLLM()
+    processing.process_run(run_id)
+    assert browser.view(app_id)["run"]["status"] == "succeeded"
+
+
 def test_a_worker_that_lost_its_lease_cannot_save(browser, server):
     app_id = browser.filled()
     run_id = uuid.UUID(browser.process(app_id, run=False)["id"])

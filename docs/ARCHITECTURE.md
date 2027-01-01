@@ -1,6 +1,6 @@
 # LoanDesk architecture
 
-Status: the calculations, policy rules, PDF reading, extraction with Groq and note drafting are implemented and tested, along with the project scaffolds. The database, anonymous workspaces, background processing and REST API are implemented and tested. The interface is implemented, from the dashboard to the final decision. Gemini, accounts, a landing page and deployment are planned.
+Status: the calculations, policy rules, PDF reading, extraction with Groq and note drafting are implemented and tested, along with the project scaffolds. The database, anonymous workspaces, background processing and REST API are implemented and tested. The interface is implemented, from the dashboard to the final decision. Configuration for Render and Vercel is ready but not yet deployed. Gemini, accounts, a landing page and Docker Compose are planned.
 
 ## Overview
 
@@ -66,7 +66,8 @@ Work runs inside the API process, with its state in the database. A run can stop
 - `POST /process` returns the active run if one exists. A partial unique index allows one queued or running run per application, so a double click cannot start two.
 - A worker claims a run with one atomic update. A heartbeat extends its 90-second lease every 30 seconds.
 - Each model answer is saved as it arrives. Facts, assessment and status are saved together in one transaction at the end, so a repeat cannot create duplicates.
-- A run whose lease has expired is claimed again at API startup or when its status is requested. It continues after the last saved model answer.
+- On a normal shutdown the API returns its current run to the queue. After a crash, the lease has to expire first.
+- An unfinished run is claimed again after an API restart, which keeps looking until none are left, or when its status is requested. It continues after the last saved model answer.
 - A worker that has lost its lease cannot save, because each write checks the attempt number.
 - After three attempts the run is marked failed, with a reason. Starting it again makes a new run.
 - If the model provider is unavailable, the run fails with a clear reason instead of producing a Refer that looks like a finding.
@@ -86,6 +87,7 @@ There are no accounts in this phase. The dashboard opens directly.
 3. One FastAPI dependency, `current_workspace`, turns the cookie into a workspace. Every data route needs it.
 4. Every query filters by `workspace_id`. Another workspace's record returns 404, the same as one that does not exist.
 5. Requests that change data also check the `Origin` header. `ALLOWED_ORIGINS` lists the web app's address.
+6. When `PROXY_SECRET` is set, the API answers only requests that carry it, apart from its health checks. Vercel adds it.
 
 Vercel proxies `/api`, so the cookie is first-party. Child tables carry `workspace_id` too, with composite foreign keys, so the database refuses a link across workspaces.
 
@@ -211,13 +213,13 @@ backend/tests/
 frontend/src/  pages, components, components/ui, lib
 data/          generate_pdfs.py, development, holdout
 docs/
-docker-compose.yml
+render.yaml, frontend/vercel.json   deployment
 ```
 
 Policy limits live only in `demo-1.0.json`. The API, policy page and tests read them from there.
 
 ## Deployment
 
-- **Local:** `docker compose up` runs the frontend, API and Postgres. The user supplies one LLM key.
-- **Hosted:** Vercel, Render and Neon. Alembic migrations run before the API starts.
+- **Hosted:** Vercel, Render and Neon, described in [DEPLOYMENT.md](DEPLOYMENT.md). Alembic migrations run before the API starts.
+- **Local:** see the README. Planned: `docker compose up` for the frontend, API and Postgres.
 - Render's free service sleeps, so the app shows a "starting up" state on the first request.
