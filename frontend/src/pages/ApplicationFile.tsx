@@ -67,7 +67,8 @@ function Workspace({ id }: { id: string }) {
         <h1 className="mt-1 text-3xl font-semibold tracking-tight wrap-anywhere">{a.name}</h1>
         <p role="status" className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1"><StatusMark status={a.status} outcome={file.decision?.outcome ?? null} />
           {assessment?.is_current && <span key={assessment.id} className="appear flex items-center gap-1.5 text-sm text-soft">{file.decision ? 'System suggested' : 'System suggests'} <RecommendationMark value={assessment.recommendation} /></span>}</p></div>
-      <div className="flex flex-wrap gap-2"><Button variant="quiet" onClick={() => setDialog('delete')}><Trash2 aria-hidden /><span className="max-sm:sr-only">Delete</span></Button>
+      <div className={'flex gap-2 ' + (a.status === 'decided' ? 'shrink-0' : 'flex-wrap')}>{assessment && <ProcessingDetails assessment={assessment} run={run} tip={a.status === 'decided' ? 'right' : 'left'} />}
+        <Button variant="quiet" onClick={() => setDialog('delete')}><Trash2 aria-hidden /><span className="max-sm:sr-only">Delete</span></Button>
         {a.status !== 'decided' && <><Button variant="outline" disabled={busy} onClick={() => setDialog('edit')}><PencilLine aria-hidden />Edit details</Button>
           {(a.status !== 'failed' || start.error) && <Button variant={assessment?.is_current ? 'outline' : 'primary'} busy={start.busy || busy} disabled={documents.length === 0} onClick={() => start.run()}>
             {busy ? 'Processing' : a.status === 'assessed' ? 'Process again' : a.status === 'failed' ? 'Try again' : 'Process documents'}</Button>}
@@ -79,8 +80,6 @@ function Workspace({ id }: { id: string }) {
       {busy && run && <Progress run={run} />}
       {a.status === 'failed' && !start.error && <ErrorState onRetry={() => start.run()}>{run?.error_message ?? 'Processing did not finish.'}</ErrorState>}
       {assessment && !assessment.is_current && !busy && <p className="rounded-md bg-refer-tint px-4 py-3 text-sm font-medium text-refer">The details, documents or lending policy have changed since these results. Process the documents again to bring them up to date.</p>}</div>
-
-    {assessment && <ProcessingDetails assessment={assessment} run={run} />}
 
     <nav aria-label="Sections" className="sticky top-16 z-5 -mx-4 mt-7 mb-8 flex gap-1 overflow-x-auto border-b border-line bg-ground px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">{(Object.keys(sections) as Section[]).map(s =>
       <Link key={s} to={`?section=${s}`} replace preventScrollReset aria-current={s === section ? 'page' : undefined}

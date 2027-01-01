@@ -53,7 +53,7 @@ The design follows from one question: **what happens when the AI is wrong?** An 
 | Review | Confirm or correct a figure with a reason. The policy runs again at once |
 | Decision | Editable note, final approve, refer or reject, and a required reason when it differs from the suggestion |
 | History | Every step, correction and decision, newest first |
-| AI transparency | Which provider and model did each stage, how long it took, and why a backup was used |
+| AI transparency | Which provider and model did each stage, how long it took, how many tokens it used and why a backup was used |
 | Accounts | Guest use, Google sign-in, and moving guest work into an account |
 
 <table>
@@ -66,12 +66,12 @@ The design follows from one question: **what happens when the AI is wrong?** An 
 <td><img src="docs/images/history.png" alt="Audit history showing a confirmed EMI that changed the suggestion from refer to approve"><br>Audit history</td>
 </tr>
 <tr>
-<td><img src="docs/images/ai-details.png" alt="AI processing details listing provider, model, time and fallback reason for each stage"><br>AI processing details</td>
+<td><img src="docs/images/ai-details.png" alt="AI processing details listing provider, model, time, tokens and fallback reason for each stage"><br>AI processing details</td>
 <td><img src="docs/images/landing.png" alt="Public landing page"><br>Landing page</td>
 </tr>
 </table>
 
-Screenshots are from the live site on 1 January 2027, with synthetic applicants and real model calls.
+Screenshots are from 1 January 2027, with synthetic applicants and real model calls. AI processing details is from a local run, the others from the live site.
 
 ## How it works
 

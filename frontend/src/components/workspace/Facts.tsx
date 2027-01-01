@@ -79,7 +79,7 @@ export function Facts({ file, active, onOpen, onSaved }: { file: ApplicationDeta
   const { assessment: a } = file, names = new Map(file.documents.map(d => [d.id, d.filename]))
   if (!a) return null
   return <section><SectionHead title="Extracted facts"><p>AI reads lines from the documents, and code checks that each one is really on the page. Every figure is then worked out from those lines by fixed formulas. Choose a line to see it on its page.</p>
-    <p className="mt-2 flex flex-wrap items-center gap-x-2"><Origin from="ai" /><span>Model: {a.model}</span></p></SectionHead>
+    <p className="mt-2"><Origin from="ai" /></p></SectionHead>
     {a.instruction_evidence.length > 0 && <div className="mb-5 rounded-md bg-refer-tint px-4 py-3 text-sm text-refer"><p className="font-semibold">A document contains text that tries to instruct the reader.</p>
       <p>It had no effect on the figures or the policy. Correcting a figure does not settle it.</p><div className="text-ink"><Quotes items={a.instruction_evidence} documents={file.documents} active={active} onOpen={onOpen} /></div></div>}
     {a.problems.length > 0 && <div className="mb-5 rounded-md bg-refer-tint px-4 py-3 text-sm text-refer"><p className="font-semibold">Some parts could not be read reliably</p>

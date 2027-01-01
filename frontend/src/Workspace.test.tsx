@@ -112,23 +112,29 @@ const decide = async () => within(await screen.findByRole('form', { name: 'Your 
 const decisions = () => bodies('POST /applications/a1/decision')
 
 test('the processing details show who answered in each stage, and why the backup did', async () => {
-  const call = (stage: ModelCall['stage'], provider: string, seconds: number, fallback_reason: string | null = null): ModelCall => ({ stage, provider, model: provider + '-m', seconds, fallback_reason })
+  const call = (stage: ModelCall['stage'], provider: string, seconds: number, fallback_reason: string | null = null): ModelCall => ({ stage, provider, model: provider + '-m', seconds, prompt_tokens: provider === 'groq' ? 600 : 0, completion_tokens: provider === 'groq' ? 200 : 0, fallback_reason })
   view.assessment!.model_calls = [call('salary_slip', 'groq', 1.25), call('salary_slip', 'groq', 2), call('bank_statement', 'groq', 3), call('bank_statement', 'gemini', 61, 'usage limit reached')]
   Object.assign(view.assessment!, { note_source: 'template', note_fallback_reason: 'No language model is available right now.' })
   open()
-  const details = (await screen.findByText('AI processing details')).closest('details')!
-  expect(details.open).toBe(false)
-  expect(details.querySelector('summary')!.textContent).toContain('4 model answers in 1 min 7 s, backup model used')
-  const rows = within(details).getAllByRole('listitem', { hidden: true }).map(r => r.textContent)
-  expect(rows).toEqual(['Salary slipsGroq groq-mAnswers: 2Time: 3.3 sNot needed', 'Bank statementGroq groq-mAnswers: 1Time: 3.0 sNot needed',
-    'Bank statementGemini gemini-mAnswers: 1Time: 1 min 1 sBackup used because: Usage limit reached', 'Decision noteNo model answered'])
+  const show = async () => { fireEvent.click(await screen.findByRole('button', { name: 'AI processing details' })); return screen.getByRole('dialog', { name: 'AI processing details' }) }
+  await screen.findByRole('button', { name: 'AI processing details' })
+  expect(document.body.textContent).not.toMatch(/groq-m|gemini-m|model answers/) // nothing about models until asked
+  const details = await show()
+  expect(details.textContent).toContain('4 model answers in 1 min 7 s, backup model used')
+  const rows = within(details).getAllByRole('listitem').map(r => r.textContent)
+  expect(rows).toEqual(['Salary slipsGroq groq-mAnswers: 2Time: 3.3 sTokens: 1,200 in, 400 outNot needed', 'Bank statementGroq groq-mAnswers: 1Time: 3.0 sTokens: 600 in, 200 outNot needed',
+    'Bank statementGemini gemini-mAnswers: 1Time: 1 min 1 sTokens: Not reportedBackup used because: Usage limit reached', 'Decision noteNo model answered'])
   expect(details.textContent).toContain('Reason: No language model is available right now.')
   expect(details.textContent).toContain('The whole run took 1 min 12 s')
+  fireEvent.click(within(details).getByRole('button', { name: 'Close' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
   cleanup()
   view.assessment!.model_calls = [] // stored before each stage was recorded
   view.run = { ...view.run!, status: 'failed' }
   open()
-  expect((await screen.findByText(/processed before LoanDesk recorded each stage/)).closest('details')!.textContent).not.toContain('whole run')
+  const old = (await show()).textContent
+  expect(old).toContain('processed before LoanDesk recorded each stage')
+  expect(old).not.toContain('whole run')
 })
 
 test('a decision needs a choice, a reason to override, and a confirmation', async () => {

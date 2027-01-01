@@ -498,7 +498,7 @@ All routes are under `/api`. Errors use one shape: `{"error": {"code", "message"
 | `/dashboard` | Dashboard: counts by stage, recent applications and activity, underwriting figures, sample applicants |
 | `/applications` | The whole queue, with search, status filter, sorting and deletion. The view is kept in the address |
 | `/applications/new` | Applicant details, then documents |
-| `/applications/:id` | Workspace with a collapsible "AI processing details" line (provider, model, time and fallback reason per stage, from the stored run) and six sections: documents, extracted facts beside their source page, financial assessment, policy checks, decision note and audit history. The decision note section also holds the editor and the final decision |
+| `/applications/:id` | Workspace with an information button beside the file's actions, which opens "AI processing details" (provider, model, time, tokens and fallback reason per stage, from the stored run), and six sections: documents, extracted facts beside their source page, financial assessment, policy checks, decision note and audit history. The decision note section also holds the editor and the final decision |
 | `/policy` | The nine rules, their limits from the API, precedence and formulas |
 
 Each application is in one stage: approved, referred or rejected once the officer has decided, processing while a run is active, and otherwise pending. Pending therefore includes files that failed or are ready to decide.

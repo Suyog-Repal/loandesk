@@ -75,7 +75,7 @@ export interface Fact {
 export interface Rule { rule_id: string; name: string; result: RuleResult; threshold: string | null; actual: string | null; explanation: string }
 export type Calculation = 'proposed_emi' | 'net_monthly_income' | 'foir_percent' | 'affordable_amount' | 'eligible_amount'
 /** One answer from a model. seconds is for the provider that answered; fallback_reason says why the first one did not. */
-export interface ModelCall { stage: 'salary_slip' | 'bank_statement' | 'note'; provider: string; model: string; seconds: number; fallback_reason: string | null }
+export interface ModelCall { stage: 'salary_slip' | 'bank_statement' | 'note'; provider: string; model: string; seconds: number; prompt_tokens: number; completion_tokens: number; fallback_reason: string | null }
 export interface Assessment {
   id: string
   is_current: boolean
