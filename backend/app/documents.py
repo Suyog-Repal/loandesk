@@ -1,6 +1,7 @@
 """Reads text PDFs into words with positions, and finds quotes, dates and amounts in that text."""
 
 import re
+import threading
 import unicodedata
 from datetime import date
 from decimal import Decimal
@@ -11,6 +12,7 @@ import pymupdf
 from app.underwriting.models import Model
 
 MAX_BYTES, MAX_PAGES = 5 * 1024 * 1024, 20
+_MUPDF = threading.Lock()  # MuPDF is not thread safe, and uploads are checked while a run may be reading
 pymupdf.TOOLS.mupdf_display_errors(False)
 pymupdf.TOOLS.mupdf_display_warnings(False)
 
@@ -34,7 +36,7 @@ class Word(NamedTuple):
 
 def clean(text: str) -> str:
     """One form for look-alike characters, without invisible ones, so that quotes compare fairly."""
-    text = re.sub("[\u2010-\u2015\u2212]", "-", unicodedata.normalize("NFKC", text))
+    text = re.sub("[\u2010-\u2015\u2212]", "-", unicodedata.normalize("NFKC", text.replace("\0", "")))
     return " ".join("".join(c for c in text if unicodedata.category(c) != "Cf").split())
 
 
@@ -96,7 +98,7 @@ def parse_pdf(name: str, content: bytes) -> list[Page]:
     if b"%PDF-" not in content[:1024]:
         raise DocumentError("The file is not a PDF.")
     try:
-        with pymupdf.open(stream=content, filetype="pdf") as doc:
+        with _MUPDF, pymupdf.open(stream=content, filetype="pdf") as doc:
             if doc.needs_pass:
                 raise DocumentError("The PDF is password protected.")
             if len(doc) > MAX_PAGES:

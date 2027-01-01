@@ -2,7 +2,7 @@
 
 A copilot for NBFC credit officers. It will read an applicant's salary slips and bank statement, check them against a lending policy and draft a decision note. The officer makes the decision.
 
-**In progress.** Working today, from the command line: reading the synthetic PDFs with a model on Groq, checking every value against the page, exact loan calculations, nine policy rules and a drafted note. Storage and the interface come next.
+**In progress.** Working today: reading the synthetic PDFs with a model on Groq, checking every value against the page, exact loan calculations, nine policy rules, a drafted note, and a REST API that stores applications, corrections, decisions and history in Postgres. The interface comes next.
 
 The lending policy and every applicant are synthetic. Do not use this for real credit decisions or with real documents.
 
@@ -25,7 +25,7 @@ npm test
 npm run dev
 ```
 
-On macOS or Linux, use `.venv/bin/python`. The tests need no environment variables.
+On macOS or Linux, use `.venv/bin/python`. The tests need no environment variables. They start their own temporary Postgres and never use the configured one.
 
 To run the development cases through the real model, copy `backend/.env.example` to `backend/.env`, set `GROQ_API_KEY`, and then:
 
@@ -35,7 +35,14 @@ cd backend
 ```
 
 Without case IDs it runs all eleven. Groq's free tier allows about one case a minute and 100 calls a day, and each case uses five or more.
-To check the database connection, set `DATABASE_URL` in the same file and run `.venv\Scripts\python -m app.db`. Nothing is stored yet.
+To check the database connection, set `DATABASE_URL` in the same file and run `.venv\Scripts\python -m app.db`. For Neon, also set `DIRECT_DATABASE_URL`, which migrations use. Then create the tables and start the API:
+
+```powershell
+.venv\Scripts\python -m alembic upgrade head
+.venv\Scripts\python -m uvicorn app.main:app --reload
+```
+
+The routes are described at http://localhost:8000/docs. Call `POST /api/session` there first.
 
 To rebuild the PDFs, run `backend\.venv\Scripts\python data\generate_pdfs.py` from the repository root.
 

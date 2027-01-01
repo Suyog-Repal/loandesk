@@ -1,6 +1,6 @@
 # LoanDesk architecture
 
-Status: the calculations, policy rules, PDF reading, extraction with Groq and note drafting are implemented and tested, along with the project scaffolds. The database connection and Alembic are set up, without tables. Persistence, the API, interface, Gemini and deployment are planned.
+Status: the calculations, policy rules, PDF reading, extraction with Groq and note drafting are implemented and tested, along with the project scaffolds. The database, anonymous workspaces, background processing and REST API are implemented and tested. The interface, sample applicants through the API, Gemini and deployment are planned.
 
 ## Overview
 
@@ -64,13 +64,16 @@ Work runs inside the API process, with its state in the database. A run can stop
 
 - `processing_runs` records status, current step, attempt and lease expiry.
 - `POST /process` returns the active run if one exists. A partial unique index allows one queued or running run per application, so a double click cannot start two.
-- A worker claims a run with one atomic update and extends its lease as it works.
-- Each step saves its result in one transaction and replaces its own earlier result. A repeat cannot create duplicates.
-- A run whose lease has expired is claimed again at API startup or when its status is requested. It continues from the last finished step.
+- A worker claims a run with one atomic update. A heartbeat extends its 90-second lease every 30 seconds.
+- Each model answer is saved as it arrives. Facts, assessment and status are saved together in one transaction at the end, so a repeat cannot create duplicates.
+- A run whose lease has expired is claimed again at API startup or when its status is requested. It continues after the last saved model answer.
 - A worker that has lost its lease cannot save, because each write checks the attempt number.
-- After three attempts the run is marked failed, with a reason and a retry button.
-- Extraction is cached by workspace, file hash, model and prompt version, so a retry does not spend quota again.
+- After three attempts the run is marked failed, with a reason. Starting it again makes a new run.
+- If the model provider is unavailable, the run fails with a clear reason instead of producing a Refer that looks like a finding.
+- Saved answers are kept per application until a run succeeds, so a retry does not spend quota again.
+- Each API process works on one file at a time, because the free model tier allows about one a minute.
 - Officer corrections are stored apart from extracted values and survive a new run. If the extracted value has changed, the correction needs confirming again.
+- An officer's correction settles a disputed figure, so R2 or R3 may then reject. R8 still shows the difference. The new assessment uses the template note, with no model call.
 
 The open page polls for status, which also triggers recovery. If nobody has the page open and the service is asleep, recovery waits for the next request.
 
@@ -82,7 +85,7 @@ There are no accounts in this phase. The dashboard opens directly.
 2. The cookie holds a random 256-bit token and is `HttpOnly`, `Secure` and `SameSite=Lax`. Only its hash is stored.
 3. One FastAPI dependency, `current_workspace`, turns the cookie into a workspace. Every data route needs it.
 4. Every query filters by `workspace_id`. Another workspace's record returns 404, the same as one that does not exist.
-5. Requests that change data also check the `Origin` header.
+5. Requests that change data also check the `Origin` header. `ALLOWED_ORIGINS` lists the web app's address.
 
 Vercel proxies `/api`, so the cookie is first-party. Child tables carry `workspace_id` too, with composite foreign keys, so the database refuses a link across workspaces.
 
@@ -106,23 +109,24 @@ Vercel proxies `/api`, so the cookie is first-party. Child tables carry `workspa
 
 ## Database
 
-**Connection.** `app/db.py` reads `DATABASE_URL`. Connections to any host other than a local one use SSL. Neon suspends when idle, so the pool tests each connection before use and renews it after five minutes. Server-side prepared statements are off, because Neon's pooled address does not support them reliably. Errors shown or returned never include the address or credentials.
+**Connection.** `app/db.py` reads `DATABASE_URL`. Connections to any host other than a local one use SSL. Neon suspends when idle, so the pool tests each connection before use and renews it after five minutes. Server-side prepared statements are off, because Neon's pooled address does not support them reliably. Errors shown or returned never include the address or credentials. Alembic uses `DIRECT_DATABASE_URL` when it is set, because migrations need a connection that is not pooled.
 
-**Planned tables**
+**Tables**
 
 All tables have a UUID key and a creation time. Money is `NUMERIC(14,2)`.
 
 | Table | Main columns |
 | --- | --- |
 | `workspaces` | token_hash (unique), last_seen_at |
-| `applications` | workspace_id, applicant details, declared_emis (null means not answered), requested_amount, tenure_months, application_date, status |
+| `applications` | workspace_id, applicant details, declared_emis (null means not answered), requested_amount, tenure_months, application_date, status, officer_note |
 | `documents` | workspace_id, application_id, type, filename, sha256, content, page_count |
-| `processing_runs` | workspace_id, application_id, status, step, attempt, lease_expires_at, step results, error_code |
-| `facts` | workspace_id, application_id, run_id, key, value (nullable), status, document_id, page, quote |
+| `processing_runs` | workspace_id, application_id, status, step, attempt, lease_expires_at, result, error_code, error_message |
+| `model_answers` | workspace_id, application_id, key, answer. Emptied when a run succeeds |
+| `facts` | workspace_id, application_id, run_id, key, value (nullable), status, reason, evidence (document, page, quote, position) |
 | `fact_corrections` | workspace_id, application_id, key, original_value, corrected_value, reason |
 | `assessments` | workspace_id, application_id, run_id, policy_version, inputs, calculations, rule_results, recommendation, draft_note, note_source |
 | `decisions` | workspace_id, assessment_id, outcome, final_note, override_reason |
-| `audit_events` | workspace_id, application_id, action, details |
+| `audit_events` | workspace_id, application_id, actor, action, details |
 | `usage_counters` | scope, day, count |
 
 Assessments, decisions and audit events are only ever added. A change creates a new assessment. A decision names its assessment, and the API refuses it with 409 if a newer one exists. Deleting a workspace removes everything in it.
@@ -136,8 +140,9 @@ All routes are under `/api`. Errors use one shape: `{"error": {"code", "message"
 | `POST /session` | Create or resume the anonymous workspace |
 | `GET /applications` | Queue with status filter |
 | `POST /applications` | Create an application |
-| `POST /applications/from-sample/{id}` | Create one from a development sample |
+| `POST /applications/from-sample/{id}` | Create one from a development sample. Planned, with the dashboard |
 | `GET /applications/{id}` | Application, run status, facts, latest assessment and decision |
+| `PATCH /applications/{id}` | Change the applicant's details. Needs processing again |
 | `DELETE /applications/{id}` | Delete an application and its documents |
 | `POST /applications/{id}/documents` | Upload. Requires the synthetic-data confirmation |
 | `DELETE /documents/{id}` | Remove a document before a decision |
@@ -186,9 +191,9 @@ Outcomes always have a word as well as a colour. The layout uses lines and spaci
 
 ```text
 backend/app/underwriting/   calculations, facts, policy, patterns, models (no web, database or LLM code)
-backend/app/                main, config, db, documents (PDF), llm, extraction, notes, pipeline; later api, storage
+backend/app/                main, api, schemas, workspace, errors; processing, review; tables, db; documents (PDF), llm, extraction, notes, pipeline
 backend/policy/demo-1.0.json
-backend/migrations/         Alembic, no migrations yet
+backend/migrations/         Alembic
 backend/evaluate.py         development cases through the real model
 backend/tests/
 frontend/src/  pages, components, components/ui, lib

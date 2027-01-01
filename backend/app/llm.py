@@ -13,6 +13,10 @@ class LLMError(Exception):
     """The model gave no usable answer. The message is safe to show and holds no document text."""
 
 
+class LLMUnavailable(LLMError):
+    """The provider cannot be used right now. Nothing is wrong with the document."""
+
+
 class LLMProvider(Protocol):
     name: str
     model: str
@@ -68,7 +72,9 @@ class GroqProvider:
                 if status == 400 and "json_validate_failed" in response.text:
                     return ""  # counts as an invalid answer
                 if status != 429 and status < 500:
-                    raise LLMError(f"The model provider refused the request (HTTP {status}).")
+                    # 400, 413 and 422 are about this request. Others, such as a bad key, affect every request.
+                    kind = LLMError if status in (400, 413, 422) else LLMUnavailable
+                    raise kind(f"The model provider refused the request (HTTP {status}).")
                 reason = "The model's usage limit is reached." if status == 429 else f"The model provider failed (HTTP {status})."
                 allowed = self.LIMIT_RETRIES if status == 429 else self.RETRIES
                 try:
@@ -78,7 +84,7 @@ class GroqProvider:
             if attempt >= allowed or wait > self.LONGEST_WAIT:
                 break
             self._sleep(wait)
-        raise LLMError(reason)
+        raise LLMUnavailable(reason)
 
     @staticmethod
     def _text(response: httpx.Response) -> str:

@@ -1,0 +1,245 @@
+"""Runs the underwriting pipeline in the background. All state is in the database, so a run survives a restart."""
+
+import hashlib
+import json
+import logging
+import queue
+import threading
+import uuid
+from datetime import UTC, datetime, timedelta
+from typing import NamedTuple
+
+from pydantic import BaseModel
+from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import undefer
+
+from app.config import settings
+from app.db import open_session
+from app.errors import where
+from app.extraction import PROMPT_VERSION
+from app.llm import LLMError, LLMProvider, LLMUnavailable, get_provider
+from app.notes import NoteAnswer
+from app.pipeline import Document, Underwriting, underwrite
+from app.review import applies, latest_corrections, record, reassess, store_assessment, to_domain
+from app.tables import ApplicationRow, DocumentRow, FactRow, ModelAnswer, Run
+from app.underwriting.policy import load_policy
+
+log = logging.getLogger("loandesk")
+MAX_ATTEMPTS = 3
+LEASE, HEARTBEAT = timedelta(seconds=90), 30
+
+
+class RunFailed(Exception):
+    """Ends the run with a reason the officer can act on. Finished model calls are kept for the next try."""
+
+    def __init__(self, code: str, message: str):
+        self.code, self.message = code, message
+
+
+class LeaseLost(Exception):
+    """Another worker has taken over, or the application was deleted."""
+
+
+class Claim(NamedTuple):
+    run_id: uuid.UUID
+    attempt: int
+    application_id: uuid.UUID
+    workspace_id: uuid.UUID
+
+
+def can_be_claimed():
+    return or_(Run.status == "queued", (Run.status == "running") & (Run.lease_expires_at < func.now()))
+
+
+def _held(claim: Claim):
+    return (Run.id == claim.run_id, Run.attempt == claim.attempt, Run.status == "running")
+
+
+class RecordedLLM:
+    """Keeps each answer as it arrives, so that a repeated attempt does not pay for it again."""
+
+    def __init__(self, inner: LLMProvider, claim: Claim):
+        self.inner, self.claim, self.name, self.model = inner, claim, inner.name, inner.model
+
+    def _key(self, system: str, content: str, schema: type[BaseModel]) -> str:
+        if content.startswith("PAGE "):  # the marker lines around a page are random each time
+            content = content.split("\n", 1)[1].rsplit("\n", 1)[0]
+        parts = [self.name, self.model, PROMPT_VERSION, schema.__name__, system, content]
+        return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
+
+    def complete[T: BaseModel](self, system: str, content: str, schema: type[T]) -> T:
+        c, key = self.claim, self._key(system, content, schema)
+        step = "drafting_note" if schema is NoteAnswer else "reading_documents"
+        with open_session() as db:
+            if not db.execute(update(Run).where(*_held(c)).values(step=step)).rowcount:
+                raise LeaseLost
+            saved = db.scalar(select(ModelAnswer.answer).where(ModelAnswer.application_id == c.application_id, ModelAnswer.key == key))
+            db.commit()
+        if saved is not None:
+            return schema.model_validate(saved)
+        try:
+            answer = self.inner.complete(system, content, schema)
+        except LLMUnavailable as error:
+            if schema is NoteAnswer:
+                raise  # the template note stands in
+            raise RunFailed("model_unavailable", f"{error} Try again later; finished work is kept.") from None
+        with open_session() as db:
+            db.execute(insert(ModelAnswer).values(
+                workspace_id=c.workspace_id, application_id=c.application_id, key=key, answer=answer.model_dump(mode="json"),
+            ).on_conflict_do_nothing())
+            db.commit()
+        return answer
+
+
+def _claim(run_id: uuid.UUID) -> Claim | None:
+    with open_session() as db:
+        found = db.execute(
+            update(Run).where(Run.id == run_id, can_be_claimed(), Run.attempt < MAX_ATTEMPTS)
+            .values(status="running", attempt=Run.attempt + 1, lease_expires_at=func.now() + LEASE)
+            .returning(Run.id, Run.attempt, Run.application_id, Run.workspace_id)
+        ).one_or_none()
+        db.commit()
+        if found:
+            return Claim(*found)
+        run = db.scalar(select(Run).where(Run.id == run_id, can_be_claimed()))
+    if run:
+        _finish_failed(run.id, run.attempt, run.application_id, "interrupted", "Processing stopped unexpectedly several times.")
+    return None
+
+
+def _finish_failed(run_id: uuid.UUID, attempt: int, application_id: uuid.UUID, code: str, message: str) -> None:
+    with open_session() as db:
+        row = db.get(ApplicationRow, application_id, with_for_update=True)
+        ended = db.execute(
+            update(Run).where(Run.id == run_id, Run.attempt == attempt, Run.status.in_(("queued", "running")))
+            .values(status="failed", error_code=code, error_message=message, finished_at=func.now())
+        ).rowcount
+        if row and ended:
+            row.status = "failed"
+            record(db, row, "processing_failed", "system", run_id=str(run_id), code=code)
+            db.commit()
+
+
+def _save(claim: Claim, result: Underwriting) -> None:
+    """Everything or nothing, and only while this worker still holds the run."""
+    policy = load_policy()
+    with open_session() as db:
+        row = db.get(ApplicationRow, claim.application_id, with_for_update=True)
+        run = db.scalar(select(Run).where(*_held(claim)).with_for_update())
+        if row is None or run is None:
+            raise LeaseLost
+        run.status, run.step, run.finished_at = "succeeded", None, datetime.now(UTC)
+        run.result = {
+            "facts": result.facts.model_dump(mode="json"), "observations": list(result.observations),
+            "problems": [p.model_dump(mode="json") for p in result.problems],
+            "instruction_evidence": [e.model_dump(mode="json") for e in result.instruction_evidence],
+            "provider": result.provider, "model": result.model, "prompt_version": result.prompt_version,
+        }
+        facts = [
+            FactRow(
+                workspace_id=row.workspace_id, application_id=row.id, run_id=run.id, key=r.key, value=r.value,
+                status=r.status, reason=r.reason, evidence=[e.model_dump(mode="json") for e in r.evidence],
+            ) for r in result.records
+        ]
+        db.add_all(facts)
+        corrections = latest_corrections(db, row)
+        if any(f.key in corrections and applies(corrections[f.key], f) for f in facts):
+            stored = reassess(db, row, run, facts, policy)
+        else:
+            stored = store_assessment(db, row, run, result.facts, result.assessment, result.note)
+        db.execute(delete(ModelAnswer).where(ModelAnswer.application_id == row.id))
+        record(
+            db, row, "processing_completed", "system", run_id=str(run.id), assessment_id=str(stored.id),
+            recommendation=stored.recommendation, model=result.model, prompt_version=result.prompt_version,
+        )
+        db.commit()
+
+
+def _beat(claim: Claim, stop: threading.Event) -> None:
+    while not stop.wait(HEARTBEAT):
+        try:
+            with open_session() as db:
+                db.execute(update(Run).where(*_held(claim)).values(lease_expires_at=func.now() + LEASE))
+                db.commit()
+        except SQLAlchemyError:
+            continue  # the lease outlasts two missed beats
+
+
+def _attempt(claim: Claim) -> None:
+    with open_session() as db:
+        row = db.get(ApplicationRow, claim.application_id)
+        rows = db.scalars(
+            select(DocumentRow).where(DocumentRow.application_id == claim.application_id)
+            .options(undefer(DocumentRow.content)).order_by(DocumentRow.created_at)
+        ).all()
+        if row is None:
+            raise LeaseLost
+        # The id stands in for the file name, so evidence points at one exact document.
+        application, documents = to_domain(row), [Document(name=str(d.id), type=d.type, content=d.content) for d in rows]
+    try:
+        provider = get_provider(settings)
+    except LLMError:
+        raise RunFailed("model_not_configured", "The language model is not set up on this server.") from None
+    _save(claim, underwrite(application, documents, RecordedLLM(provider, claim), load_policy()))
+
+
+def process_run(run_id: uuid.UUID) -> None:
+    while claim := _claim(run_id):
+        stop = threading.Event()
+        beat = threading.Thread(target=_beat, args=(claim, stop), daemon=True)
+        beat.start()
+        try:
+            return _attempt(claim)
+        except LeaseLost:
+            return
+        except RunFailed as error:
+            return _finish_failed(claim.run_id, claim.attempt, claim.application_id, error.code, error.message)
+        except Exception as error:  # anything else may pass on another attempt
+            log.error("run %s attempt %s: %s", claim.run_id, claim.attempt, where(error))
+            with open_session() as db:
+                db.execute(update(Run).where(*_held(claim)).values(status="queued"))
+                db.commit()
+        finally:
+            stop.set()
+
+
+# One worker, because the free model tier allows roughly one file a minute and MuPDF is not thread safe.
+# shortcut: one file at a time per API process, add workers when the model quota allows more.
+_queue: queue.Queue[uuid.UUID] = queue.Queue()
+_waiting: set[uuid.UUID] = set()
+_lock = threading.Lock()
+_worker: threading.Thread | None = None
+
+
+def _work() -> None:
+    while True:
+        run_id = _queue.get()
+        try:
+            process_run(run_id)
+        except Exception as error:  # such as a lost database; the lease expires and the run is picked up again
+            log.error("run %s: %s", run_id, where(error))
+        finally:
+            with _lock:
+                _waiting.discard(run_id)
+
+
+def submit(run_id: uuid.UUID) -> None:
+    """Safe to call again and again: one process queues a run once, and the claim settles races between processes."""
+    global _worker
+    with _lock:
+        if run_id in _waiting:
+            return
+        _waiting.add(run_id)
+        _queue.put(run_id)
+        if _worker is None:
+            _worker = threading.Thread(target=_work, name="underwriting", daemon=True)
+            _worker.start()
+
+
+def resume_unfinished() -> None:
+    with open_session() as db:
+        run_ids = db.scalars(select(Run.id).where(can_be_claimed()).order_by(Run.created_at)).all()
+    for run_id in run_ids:
+        submit(run_id)

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from app.config import settings
 from app.underwriting.facts import derive_facts
 from app.underwriting.models import Application, Facts, SalarySlip, Statement
 from app.underwriting.policy import load_policy
@@ -47,6 +48,13 @@ def documents(raw, application_date):
         transactions=[{**t, **label(t)} for t in bank["transactions"]],
     )
     return application, slips, statement
+
+
+@pytest.fixture(scope="session", autouse=True)
+def no_real_services():
+    """The tests must never use the database or keys in .env."""
+    for name in ("database_url", "direct_database_url", "groq_api_key", "gemini_api_key"):
+        setattr(settings, name, None)
 
 
 @pytest.fixture(scope="session")

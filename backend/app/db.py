@@ -1,4 +1,4 @@
-"""Database connection for Neon or local Postgres. Tables arrive with the persistence phase.
+"""Database connection for Neon or local Postgres. Tables are in tables.py.
 
 Check the connection, from backend: .venv/Scripts/python -m app.db
 """
@@ -6,16 +6,20 @@ Check the connection, from backend: .venv/Scripts/python -m app.db
 from functools import lru_cache
 
 from pydantic import SecretStr
-from sqlalchemy import Engine, create_engine, text
+from sqlalchemy import Engine, MetaData, create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError, SQLAlchemyError
-from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.orm import DeclarativeBase, Session
 
 from app.config import settings
 
 
 class Base(DeclarativeBase):
     """Parent of every table. Alembic compares its metadata with the database."""
+    metadata = MetaData(naming_convention={
+        "pk": "pk_%(table_name)s", "uq": "uq_%(table_name)s_%(column_0_N_name)s", "ix": "ix_%(table_name)s_%(column_0_N_name)s",
+        "fk": "fk_%(table_name)s_%(column_0_N_name)s", "ck": "ck_%(table_name)s_%(constraint_name)s",
+    })
 
 
 def build_engine(database_url: SecretStr) -> Engine:
@@ -47,16 +51,35 @@ def get_engine() -> Engine:
     return build_engine(settings.database_url)
 
 
+def open_session() -> Session:
+    return Session(get_engine(), expire_on_commit=False)
+
+
+def migration_engine() -> Engine:
+    """Migrations hold locks and session state, which a pooled address does not keep, so the direct one is preferred."""
+    url = settings.direct_database_url or settings.database_url
+    if url is None:
+        raise ValueError("DATABASE_URL is not set")
+    return build_engine(url)
+
+
+def is_reachable(engine: Engine) -> bool:
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+    except SQLAlchemyError:
+        return False
+    return True
+
+
 def database_status() -> str:
     """One word only. The driver's own errors name the host and user."""
     if settings.database_url is None:
         return "not_configured"
     try:
-        with get_engine().connect() as connection:
-            connection.execute(text("SELECT 1"))
-    except (SQLAlchemyError, ValueError):
+        return "ok" if is_reachable(get_engine()) else "unavailable"
+    except ValueError:
         return "unavailable"
-    return "ok"
 
 
 if __name__ == "__main__":
