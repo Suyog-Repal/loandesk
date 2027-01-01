@@ -266,11 +266,60 @@ def test_confirming_keeps_the_exact_figure(browser):
     assert actions(browser, app_id)[-1] == "fact_confirmed"
 
 
+def explanation(view, rule_id):
+    return next(r["explanation"] for r in view["assessment"]["rules"] if r["rule_id"] == rule_id)
+
+
 def test_a_settled_dispute_can_reject(browser):
     """A06: slip and bank disagree. Once the officer settles on a low income, R2 may reject."""
     app_id, view = browser.assessed("A06")
+    assert [d["settled"] for d in facts(view)["net_monthly_income"]["differences"]] and rules(view)["R8"] == "REFER"
     after = browser.correct(app_id, "net_monthly_income", "20000").json()
-    assert rules(after)["R2"] == "REJECT" and rules(after)["R8"] == "REFER"
+    assert rules(after)["R2"] == "REJECT" and rules(after)["R8"] == "PASS"
+    assert all(d["settled"] for d in facts(after)["net_monthly_income"]["differences"])
+    assert "Settled by the officer: Salary slip and bank credit differ" in explanation(after, "R8")
+
+
+def test_a_correction_settles_only_its_own_difference(browser):
+    """A06 with an EMI nobody saw: two figures in dispute. Each correction closes one."""
+    app_id, view = browser.assessed("A06", declared_emis=["4321.00"])
+    salary, emi = (facts(view)[k]["differences"][0]["message"] for k in ("net_monthly_income", "existing_emis"))
+    untouched = browser.correct(app_id, "average_balance").json()
+    assert explanation(untouched, "R8") == explanation(view, "R8")
+
+    first = browser.correct(app_id, "existing_emis", "0").json()
+    open_part, settled_part = explanation(first, "R8").split(" Settled by the officer: ")
+    assert rules(first)["R8"] == "REFER" and salary in open_part and emi not in open_part and emi in settled_part
+    assert [d["settled"] for d in facts(first)["net_monthly_income"]["differences"]] == [False] * len(facts(view)["net_monthly_income"]["differences"])
+
+    second = browser.correct(app_id, "net_monthly_income", "60000").json()
+    assert rules(second)["R8"] == "PASS"
+
+
+def test_no_correction_settles_a_difference_about_identity_or_instructions(browser):
+    app_id, view = browser.assessed("A10", name="Someone Else")
+    for key in facts(view):
+        after = browser.correct(app_id, key, facts(view)[key]["value"] or "1").json()
+    assert rules(after)["R8"] == "REFER"
+    assert "name differs" in explanation(after, "R8") and "instruct the reader" in explanation(after, "R8")
+
+
+def test_an_old_correction_does_not_settle_a_difference_found_later(browser):
+    """The figure read is the same, but the officer never saw that the EMI list disagrees."""
+    app_id, view = browser.assessed("A01")
+    read = facts(view)["existing_emis"]["value"]
+    assert facts(view)["existing_emis"]["differences"] == []
+    browser.correct(app_id, "existing_emis")
+    browser.patch(f"/api/applications/{app_id}", json={"declared_emis": []})
+    browser.process(app_id)
+    later = browser.view(app_id)
+    fact = facts(later)["existing_emis"]
+    assert fact["extracted_value"] == read and fact["needs_confirmation"] and fact["status"] == "verified"
+    assert [d["settled"] for d in fact["differences"]] == [False] and rules(later)["R8"] == "REFER"
+    settled = browser.correct(app_id, "existing_emis").json()
+    assert rules(settled)["R8"] == "PASS"
+    browser.process(app_id)  # the same difference again, which the officer has seen
+    assert rules(browser.view(app_id))["R8"] == "PASS"
 
 
 @pytest.mark.parametrize("key, value", [

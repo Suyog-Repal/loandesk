@@ -28,7 +28,9 @@ export function useApi<T>(path: string, pollEvery?: (data: T) => number | null) 
     return () => clearTimeout(timer)
   }, [state, delay, reload])
 
-  return { data: current.data, error: current.error, reload }
+  /** Shows data that a change has just returned, without asking again. */
+  const replace = useCallback((data: T) => setState({ path, data }), [path])
+  return { data: current.data, error: current.error, reload, replace }
 }
 
 /** Runs something the officer asked for, once at a time. */

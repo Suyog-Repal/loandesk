@@ -1,0 +1,153 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { routes } from './App'
+import { problems, type Values } from './components/ApplicationForm'
+import type { ApplicationDetail, Fact } from './lib/api'
+import { documentWindow } from './lib/requirements'
+
+const fact = (values: Partial<Fact>): Fact => ({ key: 'bounce_count', value: '2', status: 'verified', extracted_value: '2', reason: null, evidence: [], correction: null, differences: [], needs_confirmation: false, ...values })
+const salary = 'Salary slip and bank credit differ by more than 10% in Dec 2026.'
+const file = (): ApplicationDetail => ({
+  application: { id: 'a1', name: 'Kavita Nair', date_of_birth: '1990-01-01', employer: 'Pench Textiles', application_date: '2027-01-04', requested_amount: '250000.00', tenure_months: 36, declared_emis: [], status: 'assessed', created_at: '2027-01-04T05:00:00Z' },
+  documents: [{ id: 'd1', type: 'bank_statement', filename: 'statement.pdf', size: 20000, page_count: 2 }],
+  run: { id: 'r1', status: 'succeeded', step: null, attempt: 1, error_message: null, created_at: '2027-01-04T05:00:00Z' },
+  facts: [
+    fact({ key: 'net_monthly_income', value: '40000.00', extracted_value: '40000.00', differences: [{ message: salary, settled: false }], evidence: [{ document: 'd1', page: 2, quote: '30-12-2026 SALARY 40,000.00', box: [59.5, 84.2, 119, 168.4] }] }),
+    fact({ key: 'average_balance', value: null, extracted_value: null, status: 'missing', reason: 'bank statement is missing or unreadable' }), fact({}),
+  ],
+  assessment: {
+    id: 's1', is_current: true, policy_version: 'demo-1.0', recommendation: 'REFER', observations: [], problems: [], instruction_evidence: [],
+    calculations: { proposed_emi: '8544.00', net_monthly_income: '40000.00', foir_percent: null, affordable_amount: null, eligible_amount: null },
+    rules: [{ rule_id: 'R4', name: 'Bounced payments', result: 'REFER', threshold: 'At most 1', actual: '2', explanation: '2 in 3 months.' }, { rule_id: 'R5', name: 'Average balance', result: 'NOT_EVALUATED', threshold: 'At least ₹8,544', actual: null, explanation: 'Could not be checked.' }],
+    draft_note: 'Draft recommendation: Refer', note_source: 'model', note_fallback_reason: null, provider: 'groq', model: 'm', created_at: '2027-01-04T05:00:00Z',
+  },
+  officer_note: null, decision: null,
+})
+
+let view: ApplicationDetail, sent: { key: string; body: unknown }[], answer: Record<string, () => { status?: number; body: unknown }>
+beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', '') }
+  HTMLDialogElement.prototype.close = function () { this.removeAttribute('open') }
+  view = file(); sent = []; answer = {}
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    const key = `${init?.method ?? 'GET'} ${url.replace('/api', '').split('?')[0]}`
+    sent.push({ key, body: typeof init?.body === 'string' ? JSON.parse(init.body) : init?.body })
+    const { status = 200, body } = answer[key]?.() ?? { body: key === 'GET /applications/a1' ? view : key.endsWith('/audit') ? [] : {} }
+    return new Response(JSON.stringify(body), { status })
+  })
+})
+afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+const open = (section = '') => render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/applications/a1' + (section && '?section=' + section)] })} />)
+const bodies = (key: string) => sent.filter(s => s.key === key).map(s => s.body)
+
+test('a quoted line opens its page with a mark in the right place', async () => {
+  open()
+  fireEvent.click(await screen.findByRole('button', { name: /30-12-2026 SALARY/ }))
+  const page = screen.getByRole('img', { name: 'Page 2 of statement.pdf' }) as HTMLImageElement
+  expect(page.getAttribute('src')).toBe('/api/documents/d1/pages/2')
+  Object.defineProperties(page, { naturalWidth: { value: 1190 }, naturalHeight: { value: 1684 } })
+  fireEvent.load(page)
+  const { left, top, width, height } = screen.getByTestId('mark').style
+  expect([left, top, width, height].map(parseFloat)).toEqual([10, 10, 10, 10].map(n => expect.closeTo(n, 5)))
+})
+
+test('a correction keeps what was read, names what it settles and shows the new result', async () => {
+  open('facts')
+  const income = within(await screen.findByRole('article', { name: 'Monthly income' }))
+  fireEvent.click(income.getByRole('button', { name: 'Correct monthly income' }))
+  const form = within(income.getByRole('form'))
+  expect(form.getByText(/This settles the difference listed above, and no others/)).toBeTruthy()
+  expect(form.getByRole('button', { name: 'Confirm as read' })).toBeTruthy()
+  fireEvent.change(form.getByLabelText(/Correct amount/), { target: { value: '₹38,000' } })
+  fireEvent.click(form.getByRole('button', { name: 'Save correction' }))
+  expect(form.getByText('Say why, in a few words.')).toBeTruthy()
+  expect(bodies('PUT /applications/a1/facts/net_monthly_income')).toEqual([])
+
+  const after = file()
+  after.facts[0] = { ...after.facts[0]!, value: '38000.00', status: 'officer_confirmed', differences: [{ message: salary, settled: true }], correction: { corrected_value: '38000.00', original_value: '40000.00', reason: 'Payslip reissued', created_at: '2027-01-04T06:00:00Z' } }
+  after.assessment!.recommendation = 'APPROVE'
+  answer['PUT /applications/a1/facts/net_monthly_income'] = () => ({ body: after })
+  fireEvent.change(form.getByLabelText('Reason'), { target: { value: 'Payslip reissued' } })
+  fireEvent.click(form.getByRole('button', { name: 'Save correction' }))
+  expect(await income.findByText('₹38,000')).toBeTruthy()
+  expect(income.getByText('₹40,000')).toBeTruthy()
+  expect(income.getByRole('button', { name: /30-12-2026 SALARY/ })).toBeTruthy()
+  expect(screen.getByText('Approve')).toBeTruthy()
+  expect(bodies('PUT /applications/a1/facts/net_monthly_income')).toEqual([{ value: '38000', reason: 'Payslip reissued' }])
+})
+
+test('confirming sends no value, so the exact figure is kept', async () => {
+  open('facts')
+  fireEvent.click(await screen.findByRole('button', { name: 'Correct bounced payments' }))
+  fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Checked' } })
+  answer['PUT /applications/a1/facts/bounce_count'] = () => ({ body: view })
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm as read' }))
+  await waitFor(() => expect(bodies('PUT /applications/a1/facts/bounce_count')).toEqual([{ reason: 'Checked' }]))
+})
+
+test('a missing figure is never shown as zero', async () => {
+  open('figures')
+  const heading = await screen.findByRole('heading', { name: 'Financial assessment' })
+  expect(within(heading.closest('section')!).getAllByText('Not available')).toHaveLength(4)
+  expect(screen.queryByText('₹0')).toBeNull()
+})
+
+test('each rule shows its ID, requirement, actual value, result and reason', async () => {
+  open('policy')
+  const row = (await screen.findByText('R4')).closest('li')!
+  expect(row.textContent).toBe('R4Bounced paymentsRequirement: At most 1Actual: 2Refer2 in 3 months.')
+  expect(screen.getByText('R5').closest('li')!.textContent).toContain('Actual: Not available')
+})
+
+test('a template note says so, and why', async () => {
+  Object.assign(view.assessment!, { note_source: 'template', note_fallback_reason: 'The model\'s usage limit is reached.' })
+  open('note')
+  expect(await screen.findByText('No AI draft was used, so this note comes from a fixed template. Reason: The model\'s usage limit is reached.')).toBeTruthy()
+  expect(screen.queryByText('Written by AI')).toBeNull()
+})
+
+test('a failed run says why and can be tried again', async () => {
+  view.application.status = 'failed'; view.assessment = null; view.facts = []
+  view.run = { ...view.run!, status: 'failed', error_message: 'The model\'s usage limit is reached.' }
+  open()
+  const alert = await screen.findByRole('alert')
+  expect(alert.textContent).toContain('usage limit')
+  view = { ...view, application: { ...view.application, status: 'processing' }, run: { ...view.run!, status: 'running', step: 'reading_documents' } }
+  fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }))
+  expect((await screen.findByText('Reading the documents')).closest('li')!.getAttribute('aria-current')).toBe('step')
+  expect(bodies('POST /applications/a1/process')).toHaveLength(1)
+})
+
+test('outdated results say so and cannot be corrected', async () => {
+  view.assessment!.is_current = false; view.application.status = 'draft'
+  open('facts')
+  expect(await screen.findByText(/have changed since these results/)).toBeTruthy()
+  expect(screen.queryByRole('button', { name: /^Correct / })).toBeNull()
+})
+
+test('uploads need the synthetic confirmation, and a refusal names the file', async () => {
+  answer['POST /applications/a1/documents'] = () => ({ status: 422, body: { error: { code: 'invalid_document', message: 'The PDF has no selectable text.' } } })
+  open('documents')
+  const input = await screen.findByLabelText('Add salary slips') as HTMLInputElement
+  expect(input.disabled).toBe(true)
+  fireEvent.click(screen.getByRole('checkbox'))
+  fireEvent.change(input, { target: { files: [new File(['x'], 'scan.pdf', { type: 'application/pdf' })] } })
+  expect((await screen.findByRole('alert')).textContent).toContain('scan.pdf: The PDF has no selectable text.')
+  expect((bodies('POST /applications/a1/documents')[0] as FormData).get('synthetic_confirmed')).toBe('true')
+})
+
+test('the form explains each problem', () => {
+  const good: Values = { name: 'A', date_of_birth: '1990-01-01', employer: 'B', application_date: '2027-01-04', requested_amount: '3,00,000', tenure_months: '36', has_emis: 'none', emis: '' }
+  const policy = { min_tenure_months: 12, max_tenure_months: 60 } as never
+  expect(problems(good, policy)).toEqual({})
+  const wrong: [Partial<Values>, keyof Values][] = [[{ name: ' ' }, 'name'], [{ date_of_birth: '2027-01-04' }, 'date_of_birth'], [{ requested_amount: '0' }, 'requested_amount'], [{ requested_amount: '1.234' }, 'requested_amount'],
+    [{ tenure_months: '61' }, 'tenure_months'], [{ tenure_months: '12.5' }, 'tenure_months'], [{ has_emis: '' }, 'has_emis'], [{ has_emis: 'some' }, 'emis'], [{ has_emis: 'some', emis: '8000\nabc' }, 'emis']]
+  for (const [change, key] of wrong) expect(Object.keys(problems({ ...good, ...change }, policy))).toEqual([key])
+})
+
+test('the document months are the complete ones before the application date', () => {
+  expect(documentWindow('2027-01-04')).toEqual({ months: ['October 2026', 'November 2026', 'December 2026'], from: '1 Oct 2026', to: '31 Dec 2026' })
+  expect(documentWindow('2028-03-31')?.to).toBe('29 Feb 2028')
+  expect(documentWindow('')).toBeNull()
+})

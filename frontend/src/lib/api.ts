@@ -20,32 +20,78 @@ export interface ApplicationSummary {
 }
 export interface ApplicationList { items: ApplicationSummary[]; counts: Partial<Record<Status, number>> }
 
-export interface ActivityItem {
+export interface AuditItem {
   id: string
-  application_id: string
-  applicant: string
   actor: 'officer' | 'system'
   action: string
   details: Record<string, unknown>
   created_at: string
 }
+export interface ActivityItem extends AuditItem { application_id: string; applicant: string }
 export interface Sample { id: string; name: string; employer: string; requested_amount: string; tenure_months: number; purpose: string }
-export interface Policy { version: string; max_foir_percent: string; min_tenure_months: number; max_tenure_months: number }
+export interface Policy {
+  version: string
+  annual_rate_percent: string
+  max_foir_percent: string
+  max_income_multiple: string
+  statement_months: number
+  min_tenure_months: number
+  max_tenure_months: number
+}
 export interface DocumentItem { id: string; type: DocumentType; filename: string; size: number; page_count: number }
 
+/** box is x0, y0, x1, y1 in PDF points. */
+export interface Evidence { document: string; page: number; quote: string; box: [number, number, number, number] }
+export type FactKey = 'net_monthly_income' | 'existing_emis' | 'average_balance' | 'bounce_count' | 'employment_months'
+/** value is the one in use. extracted_value is what was read, and never changes. */
+export interface Fact {
+  key: FactKey
+  value: string | null
+  status: 'verified' | 'officer_confirmed' | 'unverified' | 'missing'
+  extracted_value: string | null
+  reason: string | null
+  evidence: Evidence[]
+  correction: { corrected_value: string; original_value: string | null; reason: string; created_at: string } | null
+  differences: { message: string; settled: boolean }[]
+  needs_confirmation: boolean
+}
+/** threshold and actual are null in results stored before they were added. */
+export interface Rule { rule_id: string; name: string; result: RuleResult; threshold: string | null; actual: string | null; explanation: string }
+export type Calculation = 'proposed_emi' | 'net_monthly_income' | 'foir_percent' | 'affordable_amount' | 'eligible_amount'
+export interface Assessment {
+  id: string
+  is_current: boolean
+  policy_version: string
+  recommendation: Outcome
+  calculations: Record<Calculation, string | null>
+  rules: Rule[]
+  observations: string[]
+  problems: { document: string; message: string }[]
+  instruction_evidence: Evidence[]
+  draft_note: string
+  note_source: 'model' | 'template'
+  note_fallback_reason: string | null
+  provider: string
+  model: string
+  created_at: string
+}
+export interface Applicant {
+  name: string
+  date_of_birth: string
+  employer: string
+  application_date: string
+  requested_amount: string
+  tenure_months: number
+  declared_emis: string[] | null
+}
 export interface ApplicationDetail {
-  application: Omit<ApplicationSummary, 'recommendation' | 'outcome' | 'foir_percent' | 'open_rules'> & { date_of_birth: string; declared_emis: string[] | null }
+  application: Applicant & { id: string; status: Status; created_at: string }
   documents: DocumentItem[]
-  run: { status: string; step: 'reading_documents' | 'drafting_note' | null; error_message: string | null } | null
-  assessment: {
-    is_current: boolean
-    policy_version: string
-    recommendation: Outcome
-    calculations: Record<string, string | null>
-    rules: { rule_id: string; name: string; result: RuleResult; explanation: string }[]
-    draft_note: string
-  } | null
-  decision: { outcome: Outcome } | null
+  run: { id: string; status: string; step: 'reading_documents' | 'drafting_note' | null; attempt: number; error_message: string | null; created_at: string } | null
+  facts: Fact[]
+  assessment: Assessment | null
+  officer_note: { text: string; is_current: boolean } | null
+  decision: { outcome: Outcome; final_note: string; override_reason: string | null; created_at: string } | null
 }
 
 export class ApiError extends Error {
@@ -88,6 +134,9 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   }
 }
 
-export const post = <T>(path: string, body?: unknown) => api<T>(path, {
-  method: 'POST', ...(body instanceof FormData ? { body } : body !== undefined && { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }),
-})
+export function sendBody<T>(method: 'POST' | 'PUT' | 'PATCH', path: string, body?: unknown) {
+  return api<T>(path, {
+    method, ...(body instanceof FormData ? { body } : body !== undefined && { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }),
+  })
+}
+export const post = <T>(path: string, body?: unknown) => sendBody<T>('POST', path, body)

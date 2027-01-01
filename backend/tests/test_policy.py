@@ -170,3 +170,12 @@ def test_policy_is_labelled_synthetic(policy):
 def test_inr():
     assert [inr(D(v)) for v in ("0", "999", "1000", "100000", "1234567.5", "-12000")] == [
         "₹0", "₹999", "₹1,000", "₹1,00,000", "₹12,34,567.50", "-₹12,000"]
+
+
+def test_every_rule_states_its_requirement_and_the_actual_value(run):
+    shown = {r.rule_id: (r.threshold, r.actual) for r in run(average_balance=None, bounce_count=2, existing_emis=D("19747.01")).rules}
+    assert shown["R2"] == ("At least ₹25,000", "₹60,000")
+    assert shown["R3"] == ("At most 50%", "50.00%, ₹0.01 over")
+    assert shown["R4"] == ("At most 1", "2")
+    assert shown["R5"] == ("At least ₹10,253", None)  # not available, which is not zero
+    assert all(threshold for threshold, _ in shown.values()) and len(shown) == 9

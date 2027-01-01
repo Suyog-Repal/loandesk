@@ -99,7 +99,9 @@ class Facts(Model):
     observed_emis: tuple[Money, ...] = ()
     income_disputed: bool = False
     emis_disputed: bool = False
-    inconsistencies: tuple[str, ...] = ()
+    inconsistencies: tuple[str, ...] = ()  # every one still open
+    disputes: dict[str, tuple[str, ...]] = {}  # fact name to the inconsistencies that are about that figure
+    settled: tuple[str, ...] = ()  # closed by an officer's correction
     missing: dict[str, str] = {}  # fact name to reason
 
 
@@ -114,6 +116,8 @@ class RuleResult(Model):
     rule_id: str
     name: str
     result: Result
+    threshold: str | None = None  # None in assessments stored before these two were added
+    actual: str | None = None  # None when the rule could not be checked
     explanation: str
 
 

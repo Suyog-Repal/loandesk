@@ -53,6 +53,7 @@ All rules are always evaluated and shown, even after one rejects. The recommenda
 - If a statement month is missing, no three-month figure is calculated from the remaining two.
 - The applicant must state "no existing EMIs" explicitly. A blank answer is missing, not zero.
 - An officer may confirm or correct a fact, with a reason. The extracted value is kept and the rules run again.
+- Confirming or correcting a figure settles only the R8 inconsistencies about that figure: salary differences for income, EMI differences for existing EMIs, joining dates for employment. All others stay open.
 
 ## Definitions and formulas
 

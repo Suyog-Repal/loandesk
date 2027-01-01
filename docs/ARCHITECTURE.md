@@ -1,6 +1,6 @@
 # LoanDesk architecture
 
-Status: the calculations, policy rules, PDF reading, extraction with Groq and note drafting are implemented and tested, along with the project scaffolds. The database, anonymous workspaces, background processing and REST API are implemented and tested. The interface, sample applicants through the API, Gemini and deployment are planned.
+Status: the calculations, policy rules, PDF reading, extraction with Groq and note drafting are implemented and tested, along with the project scaffolds. The database, anonymous workspaces, background processing and REST API are implemented and tested. The dashboard, applications list and underwriting workspace are implemented. Recording decisions in the interface, the policy page, Gemini and deployment are planned.
 
 ## Overview
 
@@ -72,8 +72,8 @@ Work runs inside the API process, with its state in the database. A run can stop
 - If the model provider is unavailable, the run fails with a clear reason instead of producing a Refer that looks like a finding.
 - Saved answers are kept per application until a run succeeds, so a retry does not spend quota again.
 - Each API process works on one file at a time, because the free model tier allows about one a minute.
-- Officer corrections are stored apart from extracted values and survive a new run. If the extracted value has changed, the correction needs confirming again.
-- An officer's correction settles a disputed figure, so R2 or R3 may then reject. R8 still shows the difference. The new assessment uses the template note, with no model call.
+- Officer corrections are stored apart from extracted values and survive a new run. If the extracted value has changed, or a new run finds a difference the officer had not seen, the correction needs confirming again.
+- An officer's correction settles the differences about that one figure, so R2 or R3 may then reject. R8 lists them as settled and keeps every other difference open. Correcting a figure never settles a difference about a name, employer, account number, running balance or instruction-like text. The new assessment uses the template note, with no model call.
 
 The open page polls for status, which also triggers recovery. If nobody has the page open and the service is asleep, recovery waits for the next request.
 
@@ -149,6 +149,7 @@ All routes are under `/api`. Errors use one shape: `{"error": {"code", "message"
 | `POST /applications/{id}/documents` | Upload. Requires the synthetic-data confirmation |
 | `DELETE /documents/{id}` | Remove a document before a decision |
 | `GET /documents/{id}/file` | View a PDF |
+| `GET /documents/{id}/pages/{n}` | One page as an image, at two pixels per PDF point, so evidence boxes can be drawn on it |
 | `POST /applications/{id}/process` | Start or resume processing |
 | `PUT /applications/{id}/facts/{key}` | Confirm or correct a fact, and assess again |
 | `PUT /applications/{id}/note` | Save the officer's note |
@@ -162,18 +163,20 @@ All routes are under `/api`. Errors use one shape: `{"error": {"code", "message"
 | Page | Contents |
 | --- | --- |
 | `/` | Dashboard: counts by stage, recent applications and activity, underwriting figures, sample applicants |
-| `/applications` | The whole queue, filtered by stage |
+| `/applications` | The whole queue, with search, status filter, sorting and deletion. The view is kept in the address |
 | `/applications/new` | Applicant details, then documents |
-| `/applications/:id` | Today: details, documents, processing and a read-only result. Planned: facts with their source page, corrections, note, decision and history |
+| `/applications/:id` | Workspace with six sections: documents, extracted facts beside their source page, financial assessment, policy checks, decision note and audit history. Editing the note and recording the decision are planned |
 | `/policy` | Rules and formulas. Planned |
 
 Each application is in one stage: approved, referred or rejected once the officer has decided, processing while a run is active, and otherwise pending. Pending therefore includes files that failed or are ready to decide.
 
 | Width | Layout |
 | --- | --- |
-| Under 768px | Navigation drawer. Queue as a list. Workspace sections as tabs |
-| 768 to 1279px | Icon sidebar. One main column, with evidence in a side sheet |
+| Under 768px | Navigation drawer. Queue as a list. The source page opens over the facts |
+| 768 to 1279px | Icon sidebar. One main column, and the source page opens over it |
 | 1280px and over | Collapsible sidebar. Source page beside the facts |
+
+**Where a figure came from.** Each section says whether its content was read by AI, calculated by code or set by the officer. Quoted lines are what the AI read. Figures are always worked out by code from those lines.
 
 A slim banner on every page says: "Demonstration only. Upload synthetic documents, never real ones."
 

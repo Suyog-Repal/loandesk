@@ -22,7 +22,7 @@ from app.extraction import PROMPT_VERSION
 from app.llm import LLMError, LLMProvider, LLMUnavailable, get_provider
 from app.notes import NoteAnswer
 from app.pipeline import Document, Underwriting, underwrite
-from app.review import applies, latest_corrections, record, reassess, store_assessment, to_domain
+from app.review import corrections_in_use, record, reassess, store_assessment, to_domain
 from app.tables import ApplicationRow, DocumentRow, FactRow, ModelAnswer, Run
 from app.underwriting.policy import load_policy
 
@@ -144,8 +144,7 @@ def _save(claim: Claim, result: Underwriting) -> None:
             ) for r in result.records
         ]
         db.add_all(facts)
-        corrections = latest_corrections(db, row)
-        if any(f.key in corrections and applies(corrections[f.key], f) for f in facts):
+        if corrections_in_use(db, row, run, facts):
             stored = reassess(db, row, run, facts, policy)
         else:
             stored = store_assessment(db, row, run, result.facts, result.assessment, result.note)

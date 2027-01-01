@@ -139,6 +139,11 @@ class CorrectionView(View):
     created_at: datetime
 
 
+class DifferenceView(BaseModel):
+    message: str
+    settled: bool = Field(description="True once the officer has confirmed or corrected this fact.")
+
+
 class FactView(BaseModel):
     key: FactKey
     value: Decimal | None = Field(description="The value in use, after any correction. null means not available, never zero.")
@@ -147,7 +152,8 @@ class FactView(BaseModel):
     reason: str | None = Field(description="Why no value could be read.")
     evidence: list[EvidenceView]
     correction: CorrectionView | None
-    needs_confirmation: bool = Field(description="An earlier correction no longer applies, because a new run read a different value.")
+    differences: list[DifferenceView] = Field(description="Where the sources disagree about this fact. Correcting the fact settles these and no others.")
+    needs_confirmation: bool = Field(description="An earlier correction no longer applies, because a new run read a different value or found a new difference.")
 
 
 class ProblemView(BaseModel):

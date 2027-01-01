@@ -71,8 +71,8 @@ def assess(application: Application, facts: Facts, policy: Policy) -> Assessment
     instalment = emi(amount, tenure, policy.annual_rate_percent)
     rules: list[RuleResult] = []
 
-    def add(rule_id: str, name: str, result: Result, explanation: str) -> None:
-        rules.append(RuleResult(rule_id=rule_id, name=name, result=result, explanation=explanation))
+    def add(rule_id: str, name: str, result: Result, threshold: str, actual: str | None, explanation: str) -> None:
+        rules.append(RuleResult(rule_id=rule_id, name=name, result=result, threshold=threshold, actual=actual, explanation=explanation))
 
     def unavailable(*names: str) -> str:
         reasons = dict.fromkeys(facts.missing.get(n, f"{n} is not available") for n in names)
@@ -81,22 +81,25 @@ def assess(application: Application, facts: Facts, policy: Policy) -> Assessment
     # R1
     ages = f"Age {facts.age_at_application} at application and {facts.age_at_maturity} at maturity"
     ok = facts.age_at_application >= policy.min_age and facts.age_at_maturity <= policy.max_age_at_maturity
-    add("R1", "Age", PASS if ok else REJECT, f"{ages}. Allowed: {policy.min_age} to {policy.max_age_at_maturity}.")
+    add("R1", "Age", PASS if ok else REJECT, f"{policy.min_age} to {policy.max_age_at_maturity}",
+        f"{facts.age_at_application}, and {facts.age_at_maturity} at maturity", f"{ages}. Allowed: {policy.min_age} to {policy.max_age_at_maturity}.")
 
     # R2. A rejection may not rest on a disputed figure.
+    needed = f"At least {inr(policy.min_monthly_income)}"
     if total is None:
-        add("R2", "Income", NOT_EVALUATED, unavailable("net_monthly_income"))
+        add("R2", "Income", NOT_EVALUATED, needed, None, unavailable("net_monthly_income"))
     else:
         ok = total >= policy.min_monthly_income * months
         result = PASS if ok else REFER if facts.income_disputed else REJECT
         text = f"Net monthly income is {inr(income)}. Minimum: {inr(policy.min_monthly_income)}."
-        add("R2", "Income", result, text + (" The income sources disagree." if facts.income_disputed else ""))
+        add("R2", "Income", result, needed, inr(income), text + (" The income sources disagree." if facts.income_disputed else ""))
 
     # R3
     foir = affordable = eligible = None
+    needed = f"At most {policy.max_foir_percent}%"
     if total is None or existing is None:
         gaps = [n for n, v in (("net_monthly_income", total), ("existing_emis", existing)) if v is None]
-        add("R3", "FOIR", NOT_EVALUATED, unavailable(*gaps))
+        add("R3", "FOIR", NOT_EVALUATED, needed, None, unavailable(*gaps))
     else:
         obligations = existing + instalment
         foir = foir_percent(obligations, total, months)
@@ -106,65 +109,71 @@ def assess(application: Application, facts: Facts, policy: Policy) -> Assessment
         )
         eligible = round_down(min(affordable, amount, policy.max_income_multiple * total / months), policy.loan_amount_step)
         gap = policy.max_foir_percent * total / (100 * months) - obligations
+        shown = f"{foir.quantize(Decimal('0.01'), ROUND_HALF_UP)}%"
         text = (
-            f"FOIR is {foir.quantize(Decimal('0.01'), ROUND_HALF_UP)}%. Limit: {policy.max_foir_percent}%. "
+            f"FOIR is {shown}. Limit: {policy.max_foir_percent}%. "
             f"Monthly obligations are {inr(abs(gap))} {'under' if gap >= 0 else 'over'} the limit."
         )
         if within_foir(obligations, total, months, policy.max_foir_percent):
             result = PASS
         else:
+            shown += f", {inr(-gap)} over"  # 50.0017% is shown as 50.00%, which alone would look like a pass
             text += f" Affordable amount: {inr(affordable)}."
             disputed = facts.income_disputed or facts.emis_disputed
             result = REFER if disputed or affordable >= policy.min_loan_amount else REJECT
-        add("R3", "FOIR", result, text)
+        add("R3", "FOIR", result, needed, shown, text)
 
     # R4
+    needed = f"At most {policy.max_bounces}"
     if facts.bounce_count is None:
-        add("R4", "Bounced payments", NOT_EVALUATED, unavailable("bounce_count"))
+        add("R4", "Bounced payments", NOT_EVALUATED, needed, None, unavailable("bounce_count"))
     else:
         count = facts.bounce_count
         result = PASS if count <= policy.max_bounces else REFER if count < policy.reject_bounces else REJECT
-        add("R4", "Bounced payments", result, f"{count} in {months} months. Up to {policy.max_bounces} passes; {policy.reject_bounces} or more rejects.")
+        add("R4", "Bounced payments", result, needed, str(count), f"{count} in {months} months. Up to {policy.max_bounces} passes; {policy.reject_bounces} or more rejects.")
 
     # R5
+    needed = instalment * policy.min_balance_in_emis
     if facts.average_balance is None:
-        add("R5", "Average balance", NOT_EVALUATED, unavailable("average_balance"))
+        add("R5", "Average balance", NOT_EVALUATED, f"At least {inr(needed)}", None, unavailable("average_balance"))
     else:
-        needed = instalment * policy.min_balance_in_emis
         result = PASS if facts.average_balance >= needed else REFER
-        add("R5", "Average balance", result, f"Average daily balance is {inr(facts.average_balance)}. Minimum: {inr(needed)}.")
+        add("R5", "Average balance", result, f"At least {inr(needed)}", inr(facts.average_balance), f"Average daily balance is {inr(facts.average_balance)}. Minimum: {inr(needed)}.")
 
     # R6
+    needed = f"At least {policy.min_employment_months} months"
     if facts.employment_months is None:
-        add("R6", "Employment", NOT_EVALUATED, unavailable("employment_months"))
+        add("R6", "Employment", NOT_EVALUATED, needed, None, unavailable("employment_months"))
     else:
         result = PASS if facts.employment_months >= policy.min_employment_months else REFER
-        add("R6", "Employment", result, f"{facts.employment_months} completed months in the current job. Minimum: {policy.min_employment_months}.")
+        add("R6", "Employment", result, needed, f"{facts.employment_months} months", f"{facts.employment_months} completed months in the current job. Minimum: {policy.min_employment_months}.")
 
     # R7
     in_range = policy.min_loan_amount <= amount <= policy.max_loan_amount
     limits = f"Allowed: {inr(policy.min_loan_amount)} to {inr(policy.max_loan_amount)}, and at most {policy.max_income_multiple} times monthly income."
+    needed = f"{inr(policy.min_loan_amount)} to {inr(policy.max_loan_amount)}, and at most {policy.max_income_multiple} times income"
     if in_range and total is None:
-        add("R7", "Loan amount", NOT_EVALUATED, unavailable("net_monthly_income"))
+        add("R7", "Loan amount", NOT_EVALUATED, needed, inr(amount), unavailable("net_monthly_income"))
     else:
         ok = in_range and amount * months <= policy.max_income_multiple * total
-        add("R7", "Loan amount", PASS if ok else REFER, f"Requested {inr(amount)}. {limits}")
+        add("R7", "Loan amount", PASS if ok else REFER, needed, inr(amount), f"Requested {inr(amount)}. {limits}")
 
     # R8
     compared = [n for n in ("net_monthly_income", "existing_emis", "average_balance", "identity") if n in facts.missing]
+    needed, settled = "No open differences", " Settled by the officer: " + " ".join(facts.settled) if facts.settled else ""
     if facts.inconsistencies:
-        add("R8", "Consistency", REFER, "Needs review: " + " ".join(facts.inconsistencies))
+        add("R8", "Consistency", REFER, needed, f"{len(facts.inconsistencies)} open", "Needs review: " + " ".join(facts.inconsistencies) + settled)
     elif compared:
-        add("R8", "Consistency", NOT_EVALUATED, unavailable(*compared))
+        add("R8", "Consistency", NOT_EVALUATED, needed, None, unavailable(*compared) + settled)
     else:
-        add("R8", "Consistency", PASS, "The documents and application agree.")
+        add("R8", "Consistency", PASS, needed, "None open", f"Nothing is left to review.{settled}" if settled else "The documents and application agree.")
 
     # R9
     if facts.missing:
         reasons = "; ".join(dict.fromkeys(facts.missing.values()))
-        add("R9", "Completeness", REFER, f"Not available: {reasons}.")
+        add("R9", "Completeness", REFER, "Nothing missing", f"{len(facts.missing)} missing", f"Not available: {reasons}.")
     else:
-        add("R9", "Completeness", PASS, "Every required document and fact is available.")
+        add("R9", "Completeness", PASS, "Nothing missing", "None missing", "Every required document and fact is available.")
 
     results = {r.result for r in rules}
     recommendation = "REJECT" if REJECT in results else "APPROVE" if results == {PASS} else "REFER"

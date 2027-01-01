@@ -42,31 +42,48 @@ def latest_corrections(db: Session, application: ApplicationRow) -> dict[str, Fa
     return {c.key: c for c in rows}
 
 
-def applies(correction: FactCorrection, fact: FactRow) -> bool:
-    """A correction answers one particular reading. If a new run read something else, the officer must look again."""
-    return correction.original_value == fact.value
+def corrections_in_use(db: Session, row: ApplicationRow, run: Run, facts: Sequence[FactRow]) -> dict[str, FactCorrection]:
+    """A correction answers one reading and the differences shown with it. If either has changed, the officer must look again."""
+    def about(source: Run, key: str) -> set[str]:
+        return set(source.result["facts"].get("disputes", {}).get(key, ()))
 
-
-def corrected_facts(base: Facts, facts: Sequence[FactRow], corrections: dict[str, FactCorrection], policy: Policy) -> Facts:
-    values, missing = base.model_dump(), dict(base.missing)
+    used = {}
+    corrections = latest_corrections(db, row)
     for fact in facts:
         correction = corrections.get(fact.key)
-        if correction is None or not applies(correction, fact):
+        if correction is None or correction.original_value != fact.value:
             continue
-        missing.pop(fact.key, None)
-        # The officer has settled which figure is right, so it is no longer disputed. R8 still shows the difference.
-        if fact.key == "net_monthly_income":
+        if about(run, fact.key):
+            # The run the officer was looking at. Both times come from the database clock.
+            seen = db.scalar(
+                select(Run).join(AssessmentRow, AssessmentRow.run_id == Run.id)
+                .where(AssessmentRow.application_id == row.id, AssessmentRow.workspace_id == row.workspace_id, AssessmentRow.created_at <= correction.created_at)
+                .order_by(AssessmentRow.created_at.desc()).limit(1))
+            if seen is None or not about(run, fact.key) <= about(seen, fact.key):
+                continue
+        used[fact.key] = correction
+    return used
+
+
+def corrected_facts(base: Facts, corrections: dict[str, FactCorrection], policy: Policy) -> Facts:
+    values, missing, settled = base.model_dump(), dict(base.missing), []
+    for key, correction in corrections.items():
+        missing.pop(key, None)
+        # The officer has settled this figure, so only the differences about this figure are closed.
+        settled += base.disputes.get(key, ())
+        if key == "net_monthly_income":
             values["income_disputed"] = False
-        if fact.key == "existing_emis":
+        if key == "existing_emis":
             values["emis_disputed"] = False
         value = correction.corrected_value
         if value == correction.original_value:  # confirmed as read, so the exact figure stays
             continue
-        if fact.key == "net_monthly_income":
+        if key == "net_monthly_income":
             values["income_total"] = value * policy.statement_months
         else:
-            values[fact.key] = int(value) if fact.key in COUNTS else value
-    return Facts.model_validate(values | {"missing": missing})
+            values[key] = int(value) if key in COUNTS else value
+    still_open = [i for i in base.inconsistencies if i not in settled]
+    return Facts.model_validate(values | {"missing": missing, "inconsistencies": still_open, "settled": settled})
 
 
 def store_assessment(db: Session, row: ApplicationRow, run: Run, facts: Facts, assessment: Assessment, note: Note) -> AssessmentRow:
@@ -85,7 +102,7 @@ def store_assessment(db: Session, row: ApplicationRow, run: Run, facts: Facts, a
 
 
 def reassess(db: Session, row: ApplicationRow, run: Run, facts: Sequence[FactRow], policy: Policy) -> AssessmentRow:
-    used = corrected_facts(Facts.model_validate(run.result["facts"]), facts, latest_corrections(db, row), policy)
+    used = corrected_facts(Facts.model_validate(run.result["facts"]), corrections_in_use(db, row, run, facts), policy)
     assessment = assess(to_domain(row), used, policy)
     return store_assessment(db, row, run, used, assessment, draft_note(assessment, run.result["observations"], _NoModel()))
 

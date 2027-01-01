@@ -6,20 +6,20 @@ import uuid
 from typing import Annotated, Literal
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Path, Query, Request, Response, UploadFile
 from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import processing
 from app.config import settings
-from app.documents import MAX_BYTES, DocumentError, parse_pdf
+from app.documents import MAX_BYTES, MAX_PAGES, DocumentError, parse_pdf, render_page
 from app.errors import ApiError, ErrorBody
-from app.review import COUNTS, applies, latest_corrections, reassess, record, shown
+from app.review import COUNTS, corrections_in_use, latest_corrections, reassess, record, shown
 from app.samples import samples
 from app.schemas import (
-    Activity, ActivityItem,    ApplicationDetail, ApplicationIn, ApplicationList, ApplicationPatch, ApplicationSummary, ApplicationView, AssessmentView,
-    AuditView, CorrectionView, DecisionIn, DecisionView, DocumentType, DocumentView, FactIn, FactKey, FactView, NoteIn, NoteView,
+    Activity, ActivityItem, ApplicationDetail, ApplicationIn, ApplicationList, ApplicationPatch, ApplicationSummary, ApplicationView, AssessmentView,
+    AuditView, CorrectionView, DecisionIn, DecisionView, DifferenceView, DocumentType, DocumentView, FactIn, FactKey, FactView, NoteIn, NoteView,
     RunView, SampleList, SampleView, SessionView, Status,
 )
 from app.tables import (
@@ -229,15 +229,17 @@ def get_application(db: Db, workspace: Owner, application_id: uuid.UUID) -> Appl
 
 
 def _facts(db: Session, row: ApplicationRow, run: Run) -> list[FactView]:
-    corrections = latest_corrections(db, row)
+    facts = every(db, FactRow, row, FactRow.run_id == run.id)
+    corrections, in_use = latest_corrections(db, row), corrections_in_use(db, row, run, facts)
     views = []
-    for fact in every(db, FactRow, row, FactRow.run_id == run.id):
+    for fact in facts:
         correction = corrections.get(fact.key)
-        used = correction is not None and applies(correction, fact)
+        used = fact.key in in_use
         views.append(FactView(
             key=fact.key, value=shown(fact.key, correction.corrected_value if used else fact.value),
             status="officer_confirmed" if used else fact.status, extracted_value=shown(fact.key, fact.value), reason=fact.reason,
-            evidence=fact.evidence, needs_confirmation=correction is not None and not used,
+            evidence=fact.evidence, differences=[DifferenceView(message=m, settled=used) for m in run.result["facts"].get("disputes", {}).get(fact.key, ())],
+            needs_confirmation=correction is not None and not used,
             correction=correction and CorrectionView(
                 corrected_value=shown(fact.key, correction.corrected_value), original_value=shown(fact.key, correction.original_value),
                 reason=correction.reason, created_at=correction.created_at),
@@ -328,6 +330,19 @@ def get_file(document: OwnedDocument) -> Response:
         "Content-Disposition": f"inline; filename*=UTF-8''{quote(document.filename)}",
         "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store",
     })
+
+
+@router.get(
+    "/documents/{document_id}/pages/{page}", tags=["Documents"], summary="View one page as an image", response_class=Response,
+    responses={200: {"content": {"image/png": {}}, "description": "Two pixels per PDF point, or 3400 pixels on the longest side if that is smaller."}},
+)
+def get_page(document: OwnedDocument, page: Annotated[int, Path(ge=1, le=MAX_PAGES)]) -> Response:
+    """Evidence boxes can be drawn straight onto it."""
+    try:
+        image = render_page(document.content, page)
+    except DocumentError as error:
+        raise ApiError(404, "not_found", str(error)) from None
+    return Response(image, media_type="image/png", headers={"Cache-Control": "private, max-age=300"})
 
 
 @router.delete("/documents/{document_id}", tags=["Documents"], summary="Remove a document before a decision", status_code=204)

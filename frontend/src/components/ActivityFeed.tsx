@@ -1,40 +1,9 @@
 import { Link } from 'react-router'
 import type { ActivityItem } from '../lib/api'
-import { plural, timeAgo } from '../lib/format'
+import { describe, grouped } from '../lib/events'
+import { timeAgo } from '../lib/format'
 import { useApi } from '../lib/useApi'
 import { ErrorState, Skeleton } from './ui/States'
-
-const word: Record<string, string> = { APPROVE: 'approval', REFER: 'referral', REJECT: 'rejection' }
-const done: Record<string, string> = { APPROVE: 'Approved', REFER: 'Referred', REJECT: 'Rejected' }
-
-function describe({ action, details }: ActivityItem, count: number) {
-  const fact = String(details.key ?? 'fact').replaceAll('_', ' ')
-  switch (action) {
-    case 'application_created': return 'Application created'
-    case 'application_updated': return 'Applicant details changed'
-    case 'document_added': return plural(count, 'document') + ' added'
-    case 'document_removed': return plural(count, 'document') + ' removed'
-    case 'processing_started': return 'Processing started'
-    case 'processing_completed': return `Policy suggests ${word[String(details.recommendation)] ?? 'a review'}`
-    case 'processing_failed': return 'Processing failed'
-    case 'fact_corrected': return `Corrected ${fact}`
-    case 'fact_confirmed': return `Confirmed ${fact}`
-    case 'note_saved': return 'Note saved'
-    case 'decision_recorded': return `${done[String(details.outcome)] ?? 'Decided'} by the officer`
-    default: return action.replaceAll('_', ' ')
-  }
-}
-
-/** Repeats of one action on one application become a single line. */
-export function grouped(items: ActivityItem[]) {
-  const groups: { item: ActivityItem; count: number }[] = []
-  for (const item of items) {
-    const last = groups.at(-1)
-    if (last && last.item.action === item.action && last.item.application_id === item.application_id && item.action.startsWith('document_')) last.count++
-    else groups.push({ item, count: 1 })
-  }
-  return groups
-}
 
 /** version changes when the applications do, which brings the feed up to date. */
 export function ActivityFeed({ version }: { version: string }) {

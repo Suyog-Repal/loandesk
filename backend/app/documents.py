@@ -92,6 +92,17 @@ class Page:
         )
 
 
+def render_page(content: bytes, number: int) -> bytes:
+    """A PNG at two pixels per PDF point, so that evidence boxes can be drawn over it. Very large pages are drawn smaller."""
+    with _MUPDF, pymupdf.open(stream=content, filetype="pdf") as pdf:
+        if not 1 <= number <= len(pdf):
+            raise DocumentError("The document has no such page.")
+        page = pdf[number - 1]
+        page.set_rotation(0)  # word positions ignore rotation, so the image must too
+        scale = min(2, 3400 / max(page.rect.width, page.rect.height))
+        return page.get_pixmap(matrix=pymupdf.Matrix(scale, scale), alpha=False).tobytes("png")
+
+
 def parse_pdf(name: str, content: bytes) -> list[Page]:
     if len(content) > MAX_BYTES:
         raise DocumentError("The file is larger than 5 MB.")

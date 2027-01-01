@@ -3,7 +3,7 @@ import { fireEvent } from '@testing-library/dom'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { routes } from './App'
-import { grouped } from './components/ActivityFeed'
+import { grouped } from './lib/events'
 import type { ActivityItem, ApplicationSummary } from './lib/api'
 import { inr, timeAgo } from './lib/format'
 import { median, stageOf } from './lib/stages'
@@ -114,14 +114,36 @@ test('calls made together share one session, and an expired one is replaced once
   expect(sessions()).toBe(2)
 })
 
-test('the list filters by stage from the address', async () => {
-  replies['GET /applications'] = list(app({ id: '1', name: 'Approved Person', status: 'decided', outcome: 'APPROVE' }), app({ id: '2', name: 'Waiting Person' }))
-  const router = open('/applications?stage=approved')
-  expect(await screen.findByText('Approved Person')).toBeTruthy()
-  expect(screen.queryByText('Waiting Person')).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: /^Rejected/ }))
-  expect(await screen.findByText('No rejected applications')).toBeTruthy()
-  expect(router.state.location.search).toBe('?stage=rejected')
+test('the list is searched, filtered and sorted from the address', async () => {
+  replies['GET /applications'] = list(
+    app({ id: '1', name: 'Asha Approved', status: 'decided', outcome: 'APPROVE', foir_percent: '20.00' }), app({ id: '2', name: 'Bina Ready', status: 'assessed', recommendation: 'REFER', foir_percent: '45.00' }),
+    app({ id: '3', name: 'Chetan Draft', employer: 'Nilgiri' }),
+  )
+  const router = open('/applications?sort=foir'), names = () => screen.getAllByRole('listitem').map(l => /Asha|Bina|Chetan/.exec(l.textContent!)?.[0]).filter(Boolean)
+  await screen.findByText('Asha Approved')
+  expect(names()).toEqual(['Bina', 'Asha', 'Chetan']) // without a figure, last
+  const status = screen.getByLabelText('Status')
+  expect([...status.querySelectorAll('option')].map(o => o.textContent)).toContain('Ready to decide (1)')
+  fireEvent.change(status, { target: { value: 'pending' } })
+  await waitFor(() => expect(names()).toEqual(['Bina', 'Chetan']))
+  fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'nilgiri ch' } })
+  await waitFor(() => expect(names()).toEqual(['Chetan']))
+  expect(router.state.location.search).toBe('?sort=foir&stage=pending&q=nilgiri+ch')
+  fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'nobody' } })
+  fireEvent.click(await screen.findByRole('button', { name: 'Clear search and filter' }))
+  await waitFor(() => expect(names()).toHaveLength(3))
+})
+
+test('deleting from the list asks first', async () => {
+  replies['GET /applications'] = list(app({}))
+  replies['DELETE /applications/a1'] = { body: {} }
+  open('/applications')
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete Ananya Deshmukh' }))
+  expect(made('DELETE /applications/a1')).toHaveLength(0)
+  replies['GET /applications'] = list()
+  fireEvent.click(screen.getByRole('button', { name: 'Delete application' }))
+  expect(await screen.findByText('No applications yet')).toBeTruthy()
+  expect(made('DELETE /applications/a1')).toHaveLength(1)
 })
 
 test('the drawer opens, navigates and closes', async () => {
@@ -148,7 +170,7 @@ test.each([['None', []], ['Not stated', null], ['Has EMIs', ['8000', '2500.50']]
   fill(/Full name/, 'Test Person'); fill(/Date of birth/, '1990-01-01'); fill(/Employer/, 'Test Co'); fill(/Amount requested/, '₹3,00,000'); fill(/Tenure/, '36')
   fireEvent.click(screen.getByLabelText(choice))
   if (choice === 'Has EMIs') fill(/Monthly amounts/, '8,000\n\n₹2,500.50\n')
-  fireEvent.submit(screen.getByRole('button', { name: 'Create application' }).closest('form')!)
+  fireEvent.click(screen.getByRole('button', { name: 'Create application' }))
   await waitFor(() => expect(router.state.location.pathname).toBe('/applications/new1'))
   expect(made('POST /applications')[0]!.body).toMatchObject({ requested_amount: '300000', tenure_months: 36, declared_emis: sent })
 })

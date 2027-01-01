@@ -72,7 +72,7 @@ BODIES = {
 
 
 def call(client, method, path, app_id, doc_id):
-    url = path.format(application_id=app_id, document_id=doc_id, key="bounce_count", sample_id="A01")
+    url = path.format(application_id=app_id, document_id=doc_id, key="bounce_count", sample_id="A01", page=1)
     if path.endswith("/documents"):
         return client.upload(app_id, SLIP)
     body = BODIES.get("PATCH" if method == "PATCH" else path.rsplit("/", 1)[-1] if "facts" not in path else "facts")
@@ -252,6 +252,18 @@ def test_openapi_documents_every_route():
             if path not in PUBLIC:
                 assert operation["security"] and "4XX" in operation["responses"]
     assert "synthetic" in document["info"]["description"]
+
+
+def test_a_page_is_served_as_an_image_at_two_pixels_a_point(browser):
+    import pymupdf
+    app_id, view = browser.assessed()
+    statement = next(d for d in view["documents"] if d["type"] == "bank_statement")
+    response = browser.get(f"/api/documents/{statement['id']}/pages/1")
+    image, page = pymupdf.Pixmap(response.content), pymupdf.open(PDFS / "A01/bank-statement.pdf")[0]
+    assert response.headers["content-type"] == "image/png"
+    assert (image.width, image.height) == (round(page.rect.width * 2), round(page.rect.height * 2))
+    refused(browser.get(f"/api/documents/{statement['id']}/pages/{statement['page_count'] + 1}"), 404, "not_found")
+    refused(browser.get(f"/api/documents/{statement['id']}/pages/0"), 422, "invalid_request")
 
 
 def test_policy_is_served_with_its_notice(browser):

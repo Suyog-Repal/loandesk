@@ -76,6 +76,12 @@ def derive_facts(
     start, end = months[0], _month(applied) - timedelta(1)
     missing: dict[str, str] = {}
     issues: list[str] = []
+    disputes: dict[str, list[str]] = {}
+
+    def dispute(fact: str, issue: str) -> None:
+        issues.append(issue)
+        disputes.setdefault(fact, []).append(issue)
+
     slips = [s for s in slips if _month(s.month) in months]
 
     # Salary slips
@@ -94,10 +100,10 @@ def derive_facts(
         missing["employment_months"] = "joining date is missing or unreadable"
     elif len(joining) > 1:
         missing["employment_months"] = "salary slips show different joining dates"
-        issues.append("Salary slips show different joining dates.")
+        dispute("employment_months", "Salary slips show different joining dates.")
     elif max(joining) > applied:
         missing["employment_months"] = "joining date is after the application date"
-        issues.append("The joining date is after the application date.")
+        dispute("employment_months", "The joining date is after the application date.")
     else:
         employment = completed_months(joining.pop(), applied)
 
@@ -127,7 +133,7 @@ def derive_facts(
         if complete and credits[m] and abs(pay - credits[m]) * 100 > policy.max_salary_difference_percent * pay
     ]
     for m in differing:
-        issues.append(f"Salary slip and bank credit differ by more than {policy.max_salary_difference_percent}% in {m:%b %Y}.")
+        dispute("net_monthly_income", f"Salary slip and bank credit differ by more than {policy.max_salary_difference_percent}% in {m:%b %Y}.")
 
     income_total = None
     income_gaps = slip_gaps + ([statement_gap] if statement_gap else salary_gaps)
@@ -150,9 +156,9 @@ def derive_facts(
         unseen, undeclared = match_emis(application.declared_emis, observed, policy.emi_match_tolerance)
         emis_disputed = bool(unseen or undeclared)
         if undeclared:
-            issues.append("The statement shows an EMI that was not declared.")
+            dispute("existing_emis", "The statement shows an EMI that was not declared.")
         if unseen:
-            issues.append("A declared EMI does not appear in the last statement month.")
+            dispute("existing_emis", "A declared EMI does not appear in the last statement month.")
         if stopped:
             missing["existing_emis"] = "an EMI paid earlier does not appear in the last statement month"
         else:
@@ -194,5 +200,6 @@ def derive_facts(
         income_disputed=bool(differing),
         emis_disputed=emis_disputed,
         inconsistencies=tuple(issues),
+        disputes=disputes,
         missing=missing,
     )

@@ -5,7 +5,7 @@ import pymupdf
 import pytest
 from conftest import DATA
 
-from app.documents import DocumentError, amounts, dates, instruction_evidence, months, parse_pdf
+from app.documents import DocumentError, amounts, dates, instruction_evidence, months, parse_pdf, render_page
 
 
 def pdf(*pages, **save):
@@ -86,3 +86,16 @@ def test_only_the_planted_instruction_is_found_in_the_dataset():
         for page in parse_pdf(path.name, path.read_bytes()) if instruction_evidence(page)
     ]
     assert len(found) == 1 and found[0].startswith("A10/salary-slip")
+
+
+@pytest.mark.parametrize("rotation", [0, 90])
+def test_an_evidence_box_lands_on_its_text_in_the_page_image(rotation):
+    pdf = pymupdf.open()
+    page = pdf.new_page(width=400, height=600)
+    page.insert_text((50, 100), "HELLO")
+    page.set_rotation(rotation)
+    content = pdf.tobytes()
+    x0, y0, x1, y1 = (round(v * 2) for v in parse_pdf("x", content)[0].words[0].box)
+    image = pymupdf.Pixmap(render_page(content, 1))
+    dark = [(x, y) for x in range(image.width) for y in range(image.height) if image.pixel(x, y)[0] < 128]
+    assert dark and all(x0 <= x <= x1 and y0 <= y <= y1 for x, y in dark)
