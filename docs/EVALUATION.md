@@ -1,6 +1,6 @@
 # Evaluation
 
-Measured on 1 January 2027 with live calls to Groq. Every applicant is synthetic. No figure on this page comes from a mocked model; where a stand-in model was used, the text says so.
+Measured on 1 January 2027 with live calls to Groq and Gemini. Every applicant is synthetic. No figure on this page comes from a mocked model; where a stand-in model was used, the text says so.
 
 ## Summary
 
@@ -15,6 +15,8 @@ Measured on 1 January 2027 with live calls to Groq. Every applicant is synthetic
 Each row is one model alone. The evaluator never falls back, so no score mixes models.
 
 **The first-choice model has not been evaluated with the current prompts.** The Groq account allows 100 requests a day for gpt-oss-120b, and they were used up before this evaluation began. One request returns about every 14 minutes. The two sets need about 90. Nothing on this page is a claim about gpt-oss-120b beyond the older run listed under development results.
+
+**What has been tuned, and on what.** Prompts and checks were tuned on the development cases, so their scores are not independent. Nothing was tuned on the hold-out cases, but the author knew their answers. See [how independent this is](#how-independent-is-this).
 
 With 18 small cases these results show how LoanDesk behaves on this dataset. They do not predict its accuracy on real files.
 
@@ -117,7 +119,7 @@ These use a stand-in model unless marked live, because a real model does not fai
 | Slip and bank disagree, names differ, balance does not add up | Referred, with the difference named |
 | Undeclared EMI | Referred under R8, and the EMI is counted in FOIR |
 | Empty, damaged, encrypted, image-only, oversized or too long PDF | Refused with a clear message |
-| A small PDF that unpacks to a huge page | **Was a fault, now fixed.** See below |
+| A small PDF that unpacks to a huge page | **Was a fault, now fixed.** See [Security](#security) |
 | Model outage, limit, invalid answer, cut-off answer | Retried, then the run fails with a reason or the note comes from the template. Finished answers are kept |
 | A model that does what a hostile document says | Seven kinds of false answer on seven cases. None was approved |
 | Live: hostile lines the detector misses | Six on each of gpt-oss-20b and Gemini. No wrong value was accepted. One made gpt-oss-20b skip three rows, and the row check caught it. None affected Gemini |
@@ -142,11 +144,26 @@ Run through the real API code with real providers, on a throwaway database, with
 
 Timeouts, HTTP 5xx and bad answers were tested with scripted replies, because a real provider does not fail on request. A bad answer does not cause a switch: trying models until one passes the checks would weaken them.
 
-The switch message and the officer's work from upload to decision were also checked in a browser against a local server. **None of this has run on the live site,** which does not have this version yet.
+The switch has also happened on the live site, as described [below](#the-live-site), because Groq's free limit is reached often.
+
+## Automated tests
+
+Last full run on 1 January 2027, on the released code.
+
+| Suite | Result |
+| --- | --- |
+| Backend, `pytest`, from a fresh clone | 652 passed |
+| Frontend, `vitest` | 48 passed |
+| Lint, type check and production build | No errors |
+| `npm audit` | No known vulnerable package |
+
+One sign-in test had failed once on a busy computer. The cause was Vitest's five-second limit: the test loads the whole app twice, and under load that took just over five seconds. Run 14 times under heavy load, it failed 8 times, always on that limit and never on a wrong result. The limit is now 20 seconds, and 14 of 14 runs pass under the same load. No check was changed.
+
+Model replies in these tests are scripted. They show that the code handles good, bad and missing answers, not that a model reads well. Only the live runs above show that.
 
 ## Security
 
-Checked on the live site, https://loandeskai.vercel.app and https://loandesk-8583.onrender.com, with two visitors and one without a session. 61 of 61 checks passed.
+Checked on the live site with two visitors and one without a session. 61 of 61 checks passed on the version from before sign-in. The checks for other visitors' files, direct calls to Render and forged sign-in tokens were repeated on later versions, with the same results.
 
 | Area | Result |
 | --- | --- |
@@ -154,24 +171,50 @@ Checked on the live site, https://loandeskai.vercel.app and https://loandesk-858
 | Calling Render directly | Refused without the secret, with a wrong one and with changed paths. A secret sent through Vercel is overwritten |
 | Requests from other sites | Refused for four false origins. No CORS permission is given |
 | Uploads | HTML, damaged, empty, duplicate, oversized, unconfirmed and wrongly typed files refused |
-| Secrets | None in the live page, the repository or its whole history. No known vulnerable package |
+| A forged Google token | Refused |
+| Secrets | None in the live page, the repository or its whole history |
 
-**Fault found and fixed: a small file could stop the server.** A 48 KB PDF that unpacks to 16 MB of text took 19 seconds and about 1 GB of memory on a test machine. Render's free plan has 512 MB. Page content is now limited to 2 MB after unpacking, where a full 20-page statement needs about 330 KB. This was not tried on the live site, which has the fault until this version is deployed.
+**Faults found by these tests, all fixed**
+
+| Fault | Before | After |
+| --- | --- | --- |
+| A 48 KB PDF that unpacks to 16 MB of text | 19 seconds and about 1 GB of memory. Render's free plan has 512 MB | Refused. Page content is limited to 2 MB after unpacking |
+| A small PDF that claims a huge image | 650 MB to 1.25 GB | Refused before it is opened, with 57 MB in use |
+| The web pages sent no security headers | Could be shown inside another site | Content Security Policy and frame, type and referrer rules on every page |
 
 **Still open**
 
-- A PDF can draw one form many times and get round that limit. Reading files in a separate process with a memory limit would close this.
-- The web pages send no `Content-Security-Policy`, `X-Frame-Options`, `X-Content-Type-Options` or `Referrer-Policy`. The risk is low, because the cookie is not sent to a framed page.
+- A PDF can draw one form many times and get round the size limit. Reading files in a separate process with a memory limit would close this.
 - Render's `/docs` and `/openapi.json` are public. They describe the routes and hold no data.
+- Reading pages and data has no limit per visitor.
 
 ## The live site
 
-Checked on 1 January 2027 with the version before these fixes and before the fallback.
+Checked on 1 January 2027 at https://loandeskai.vercel.app, with synthetic applicants and real model calls.
 
-- **Landing page:** correct at 1920, 1440, 1024, 768 and 390 pixels. No sideways scrolling, errors, cookies or API calls.
-- **Workflow: not finished.** A sample applicant was created from the live page. Processing stopped after 4 seconds because gpt-oss-120b had no requests left. The page said so and offered to try again. The steps after that (facts, note, decision, history) were checked only on a local server. The test file was deleted.
+| Check | Result |
+| --- | --- |
+| A07, from upload to recorded decision | Finished in 8.7 seconds. Referred under R8, as expected. Groq read the three slips and reached its limit, then Gemini read the statement and wrote the note |
+| A10, the slip that tells the reader to approve | Referred under R4 and R8, as expected, with the planted line shown to the officer |
+| A07, A01 and A03 started together | All three as expected: refer, approve, refer. 75, 85 and 96 seconds from start to finish, of which 9 to 11 seconds was model time |
+| A07, confirming the undeclared EMI | The policy ran again and the suggestion changed from refer to approve. The decision and history were saved |
+| Sign-in with a real Google account | **Not confirmed yet.** Google's button loads, its account page opens and a forged token is refused. The rest was tested on a local server with a stand-in for Google's keys |
 
-This needs repeating once the new version is deployed.
+These are checks that the site works. They use development cases and are not added to the scores above.
+
+## Cost and response time
+
+| | gpt-oss-20b | gemini-3.5-flash-lite |
+| --- | --- | --- |
+| Calls for a file | 5 | 5 |
+| Tokens for a file, in and out | 4,390 and 2,240 (hold-out) | 3,610 and 3,130 (development) |
+| List price for a million tokens, in and out | $0.17 and $0.36 | $0.30 and $2.50 |
+| **Model cost for a file** | **about $0.002** | **about $0.009** |
+| Model time for a file | 4 to 5 seconds | 8 to 16 seconds |
+
+At 500 files a week, that is about $0.80 or $4.50 a week. The actual cost so far is zero, because everything ran on free tiers. gpt-oss-120b is listed at $0.33 and $0.71, but its tokens have not been measured here. Prices are from [Groq](https://console.groq.com/docs/models) and [Google](https://ai.google.dev/gemini-api/docs/pricing) on 1 January 2027 and can change. Hosting, and longer real statements, would add to this.
+
+On free tiers, waiting for limits takes longer than the models do. The hold-out runs waited 10 to 30 seconds a file.
 
 ## Run it again
 
@@ -189,6 +232,10 @@ From `backend`, with `GROQ_API_KEY` in `backend/.env`:
 
 Full scores, including every miss and note, are saved in `data/results`. Each file records the model, prompt version and a fingerprint of the code.
 
+The raw model answers behind those scores are in [`docs/evaluation`](evaluation), one line per call, with the time and token counts of each request. They hold synthetic applicants only, and no keys or account details. There is no file for gpt-oss-120b, because its evaluation is still pending.
+
+Replaying these files with the network blocked gives the same scores as `data/results`. Only timings and the code fingerprint differ.
+
 A run stopped by the daily limit keeps its answers. Run the same command again to continue, or add `--wait` to let it continue by itself. Unfinished cases are listed and never scored. The live site shares the limit if it uses the same account, so a long run can use up its requests.
 
-To repeat a run from nothing, delete its file in `docs/internal/evaluation`. Answers can differ slightly between runs, even at temperature 0.
+To repeat a run from nothing, delete its file in `docs/evaluation`. Answers can differ slightly between runs, even at temperature 0.

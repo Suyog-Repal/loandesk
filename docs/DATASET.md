@@ -9,6 +9,7 @@ Every person, employer, bank and lender is invented. Every page of the PDFs says
 | `data/holdout/applicants.json` | 7 cases kept back for the final evaluation |
 | `data/holdout/pdfs/` | The same four documents for each hold-out case, in layout B |
 | `data/results/` | Scores of live runs, described in [EVALUATION.md](EVALUATION.md) |
+| `docs/evaluation/` | The raw model answers behind those scores |
 | `expected.json` in each folder | True facts, calculations, all nine rule results and the outcome |
 
 The application date is 4 January 2027 for every case, so results do not change with the day the tests run. Each applicant has an application form, three salary slips and one bank statement. Rules and formulas are in [LENDING_POLICY.md](LENDING_POLICY.md).
@@ -65,12 +66,3 @@ The 18 outcomes are 4 approve, 10 refer and 4 reject. Every rule has a case wher
 Outcomes and failing rules were chosen by hand. A throwaway script, not part of the app, then calculated each case with exact fractions and stopped if any of the nine rules differed. It also confirmed that no balance goes negative and that every bounce happens when funds are short. No model had been run on any case when the answers were fixed.
 
 `expected.json` changes only to correct a mistake in the data itself, with the reason in the commit message. It is never changed to match the app.
-
-**Please check before approving:** whether the names, spending patterns and salaries look realistic. The assignment asks for a person to read the data.
-
-## Known simplifications
-
-- Statements have 1 to 8 transactions a month. Real ones have far more.
-- Salary arrives on the 30th of the month it is for.
-- Slip deductions are a flat ₹2,000.
-- All documents are in English with selectable text.

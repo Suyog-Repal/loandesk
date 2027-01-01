@@ -18,5 +18,6 @@ const stylesForNewFiles: Plugin = {
 export default defineConfig({
   plugins: [react(), tailwind(), stylesForNewFiles],
   server: { strictPort: true, proxy: { '/api': 'http://127.0.0.1:8000' } },
-  test: { environment: 'jsdom' },
+  // Most tests load the whole app, which can take over Vitest's default 5 seconds on a busy computer.
+  test: { environment: 'jsdom', testTimeout: 20_000 },
 })

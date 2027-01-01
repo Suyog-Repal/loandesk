@@ -4,6 +4,17 @@ The browser only talks to Vercel. Vercel serves the React app and passes `/api` 
 
 Configuration lives in [`render.yaml`](../render.yaml) and [`frontend/vercel.json`](../frontend/vercel.json). Secrets are typed into the two dashboards and never into a file.
 
+```mermaid
+flowchart LR
+  B[Browser] --> V[Vercel<br/>web app, holds PROXY_SECRET]
+  V -->|/api with the secret| R[Render<br/>API, holds every other secret]
+  R -->|DATABASE_URL, pooled| N[(Neon)]
+  R -->|DIRECT_DATABASE_URL, migrations at start| N
+  R --> P[Groq and Gemini]
+```
+
+The live copy is at https://loandeskai.vercel.app. Render deploys a pushed commit only when the backend, the sample data or `render.yaml` changed.
+
 ## 1. Neon
 
 Copy two connection strings for the same database, both ending in `?sslmode=require`:
@@ -112,7 +123,6 @@ The client secret is not used. Do not copy it anywhere. Vercel needs no new vari
 - **Migrations run in the start command** because Render's free plan has no pre-deploy step. They do nothing when already applied. Old and new versions overlap during a deploy, so a migration must still work with the previous version. If you ever go back to a version from before sign-in, keep the new tables: undoing migration 0002 deletes every account with its applications.
 - **Restarts.** On a normal stop, the API hands its current file back at once. After a crash, the next process takes over when the 90-second lease ends, without anyone opening the page. Finished model answers are kept. If a file is interrupted three times, it is marked failed and can be started again.
 - **Caching.** Every API answer is `no-store` unless it says otherwise, so Vercel's cache never keeps one visitor's data.
-
 - **Two model providers.** The values above are also the defaults, so an existing service needs only `GEMINI_API_KEY`. Google may use what its free tier is sent to improve its products, and people may read it. That is acceptable only because every document here is synthetic.
 
 ## Updating packages

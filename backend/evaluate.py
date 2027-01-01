@@ -8,7 +8,7 @@ Usage, from backend:
   .venv/Scripts/python evaluate.py --wait                sleeps until the provider's daily limit allows the next call
   .venv/Scripts/python evaluate.py --true-facts          no model: the rules and calculations on the true facts
 
-Needs GROQ_API_KEY, or GEMINI_API_KEY for a Gemini model. Every model answer is kept in docs/internal/evaluation, so a run stopped by the daily limit continues
+Needs GROQ_API_KEY, or GEMINI_API_KEY for a Gemini model. Every model answer is kept in docs/evaluation, so a run stopped by the daily limit continues
 where it was when started again. Answers are reused only while the prompts, pages and model are the same.
 Scores go to data/results. A case cut off by the limit is reported as not finished and never scored.
 """
@@ -314,7 +314,7 @@ def main() -> None:
     if key is None:
         sys.exit(f"{provider_of(model).upper()}_API_KEY is not set.")
     label = f"{options.set}-{model.split('/')[-1]}"
-    llm = Recorder(key.get_secret_value(), model, ROOT / "docs" / "internal" / "evaluation" / f"{label}.jsonl", options.wait)
+    llm = Recorder(key.get_secret_value(), model, ROOT / "docs" / "evaluation" / f"{label}.jsonl", options.wait)
     code = hashlib.sha256(b"".join(p.read_bytes().replace(b"\r\n", b"\n") for p in sorted([*(ROOT / "backend/app").rglob("*.py"), *(ROOT / "backend/policy").glob("*.json")]))).hexdigest()[:12]
     chosen = [a for a in applicants["applicants"] if not options.cases or a["id"] in options.cases]
     done, stopped = [], None

@@ -1,29 +1,103 @@
 # LoanDesk architecture
 
-Status: the calculations, policy rules, PDF reading, extraction with Groq or Gemini and note drafting are implemented and tested, along with the project scaffolds. The database, guest workspaces, Google sign-in, background processing and REST API are implemented and tested. The interface is implemented, from the dashboard to the final decision. The API runs on Render, with the web app configured for Vercel. Gemini, accounts and Docker Compose are planned.
+How LoanDesk is built, and why. Everything here is implemented and running at https://loandeskai.vercel.app, unless it is listed under [known limits](#trade-offs-scale-and-known-limits).
+
+**Contents:** [Overview](#overview) · [Components](#components) · [Processing](#processing) · [Provider interface](#provider-interface) · [Background processing](#retry-safe-background-processing) · [Calculations and policy](#calculations-and-policy) · [Review and decision](#review-corrections-and-the-final-decision) · [Workspaces and accounts](#workspaces-and-accounts) · [Security](#security-boundaries) · [Database](#database) · [API](#api) · [Frontend](#frontend) · [Deployment and recovery](#deployment-and-failure-recovery) · [Trade-offs](#trade-offs-scale-and-known-limits)
 
 ## Overview
 
 ```mermaid
 flowchart LR
-  B[Browser] --> V[Vercel: React app]
-  V -->|/api proxy| F[Render: FastAPI]
+  B[Browser] -->|HTTPS, one address| V[Vercel<br/>static React app<br/>security headers]
+  V -->|/api, adds X-Proxy-Secret| F
+  subgraph R[Render, one process]
+    F[FastAPI routes] --> Q[In-process queue]
+    Q --> W[Worker thread]
+  end
   F --> N[(Neon Postgres)]
-  F --> L[Groq or Gemini]
+  W --> N
+  W --> G[Groq]
+  W -.->|fallback| M[Gemini]
+  F -->|public keys, to check a sign-in| S[Google]
+  B -.->|sign-in page only| S
 ```
 
 One frontend, one API and one database. There is no queue service, vector store or agent framework, because the flow is a fixed sequence over a few short documents.
 
 | Choice | Reason |
 | --- | --- |
-| React, TypeScript, Vite, Tailwind | Requested. The few shared components are in `components/ui` and dialogs use the browser's own `<dialog>`, so no shadcn/ui component has been needed yet |
+| React, TypeScript, Vite, Tailwind | A typed interface with few packages. The shared components are in `components/ui` and dialogs use the browser's own `<dialog>`, so no component library was needed |
 | FastAPI and Pydantic | Typed validation of requests and model output |
 | Postgres, SQLAlchemy, Alembic | Decisions and history need transactions |
 | PDFs stored in Postgres | Render's free disk is temporary. Suits a demo, not real volume |
 | PyMuPDF | Gives text and positions for highlighting evidence. Its AGPL licence needs review before commercial use |
 | Groq, with Gemini as fallback | Free tiers, behind one interface |
 
+## Components
+
+```mermaid
+flowchart TB
+  subgraph FE[Frontend, React]
+    P[pages<br/>Landing, SignIn, Dashboard, Applications,<br/>NewApplication, ApplicationFile, LendingPolicy] --> C[components<br/>Shell, workspace sections, landing, ui]
+    P --> L[lib<br/>API client, account, formatting]
+    C --> L
+  end
+  L -->|JSON over /api| API
+  subgraph BE[Backend, Python]
+    API[api, schemas, errors<br/>routes and validation] --> WS[workspace, auth<br/>who is asking]
+    API --> RV[review<br/>corrections, assessments, history]
+    API --> PR[processing<br/>runs, leases, saved answers]
+    PR --> PL[pipeline<br/>the fixed sequence]
+    PL --> DO[documents<br/>PDF parsing and limits]
+    PL --> EX[extraction<br/>prompts and quote checks]
+    PL --> NO[notes<br/>draft and checks]
+    EX --> LM[llm<br/>Groq, Gemini, fallback]
+    NO --> LM
+    PL --> UW
+    RV --> UW[underwriting<br/>calculations, facts, policy, patterns]
+  end
+  RV --> DB[(tables, db)]
+  PR --> DB
+  WS --> DB
+```
+
+`underwriting` is pure Python. It knows nothing about the web, the database or a language model, so the money logic can be tested alone, and the same code runs for a new file, a correction and the evaluation.
+
 ## Processing
+
+```mermaid
+sequenceDiagram
+  actor O as Officer
+  participant A as API
+  participant D as Postgres
+  participant W as Worker
+  participant L as Model provider
+  O->>A: Upload PDFs
+  A->>A: Check type, size, pages, unpacked size
+  A->>D: Save files and history
+  O->>A: Process
+  A->>D: Create run (one active run per application)
+  A-->>O: 202 Accepted
+  W->>D: Claim run, 90-second lease
+  loop Each page, slips first
+    W->>D: Is there a saved answer?
+    opt Not saved
+      W->>L: Page text, prompt and schema
+      L-->>W: Fields or rows, with quotes
+      W->>D: Save answer, provider, seconds and tokens
+    end
+    W->>W: Find each quote on the page and parse its value
+  end
+  W->>W: Derive facts, calculate, apply nine rules
+  W->>L: Rule findings only
+  L-->>W: Draft note
+  W->>W: Check the note, or use the template
+  W->>D: Save facts, assessment and status in one transaction
+  loop Every few seconds while the page is open
+    O->>A: Status
+    A-->>O: Progress, then results
+  end
+```
 
 | Step | Done by | Result |
 | --- | --- | --- |
@@ -57,7 +131,31 @@ class LLMProvider(Protocol):
     def complete[T: BaseModel](self, system: str, content: str, schema: type[T]) -> T: ...
 ```
 
+`GroqProvider` and `GeminiProvider` only translate requests and replies. Retries, limits and validation are shared in `HttpProvider`, and `FallbackProvider` wraps two of them while looking like one.
+
 Output from every provider is validated with the same Pydantic schema and the same checks. An invalid answer is asked for once more. If the page does not bear out an answer, the page is read once more and the same checks apply.
+
+```mermaid
+sequenceDiagram
+  participant W as Worker
+  participant F as FallbackProvider
+  participant G as Groq
+  participant M as Gemini
+  participant D as Postgres
+  W->>F: complete(prompt, page, schema)
+  F->>G: Request
+  G-->>F: 429, retry after 420 seconds
+  Note over F: Longer than 5 seconds, so do not wait.<br/>Groq rests for 420 seconds
+  F->>D: Show "backup model" on the page
+  F->>M: Same prompt, page and schema
+  M-->>F: JSON answer
+  F->>F: Validate against the schema
+  F-->>W: Answer, with fallback reason "usage limit reached"
+  W->>D: Save the answer and who gave it
+  W->>F: Next page
+  Note over F: Groq is still resting, so skip it
+  F->>M: Request
+```
 
 **Fallback.** `LLM_PROVIDER` is asked first. `LLM_FALLBACK` takes over when the first one is out of quota, answers HTTP 429 or 5xx, times out or refuses the key.
 
@@ -72,6 +170,19 @@ Each call is saved with the run: stage, provider, model, seconds, tokens and the
 ## Retry-safe background processing
 
 Work runs inside the API process, with its state in the database. A run can stop at any moment, because Render's free service restarts and sleeps.
+
+```mermaid
+stateDiagram-v2
+  [*] --> queued: Process
+  queued --> running: A worker claims it
+  running --> running: Heartbeat every 30 seconds
+  running --> queued: Normal shutdown
+  running --> running: Lease ended, next attempt (up to 3)
+  running --> succeeded: Results saved together
+  running --> failed: No provider, or 3 attempts used
+  succeeded --> [*]
+  failed --> [*]: Trying again makes a new run
+```
 
 - `processing_runs` records status, current step, attempt and lease expiry.
 - `POST /process` returns the active run if one exists. A partial unique index allows one queued or running run per application, so a double click cannot start two.
@@ -89,6 +200,64 @@ Work runs inside the API process, with its state in the database. A run can stop
 
 The open page polls for status, which also triggers recovery. If nobody has the page open and the service is asleep, recovery waits for the next request.
 
+## Calculations and policy
+
+```mermaid
+flowchart LR
+  S[Confirmed slips] --> I[Income<br/>lower of slip average<br/>and bank credit average]
+  T[Confirmed statement rows] --> I
+  T --> E[Existing EMIs<br/>last month, plus declared<br/>EMIs not seen]
+  A[Application form] --> E
+  T --> B[Average daily balance<br/>and bounces]
+  A --> P[Proposed EMI<br/>14% reducing balance]
+  I --> F[FOIR]
+  E --> F
+  P --> F
+  F --> L[Affordable and eligible amount]
+  F --> R{Nine rules}
+  I --> R
+  B --> R
+  P --> R
+  L --> R
+  R -->|any reject| X[Reject]
+  R -->|else any refer or not evaluated| Y[Refer]
+  R -->|nine passes| Z[Approve]
+```
+
+- Money is `Decimal` from the page to the database, and text in JSON. Floats are never used.
+- A limit is tested on the exact figure by multiplying, not on a rounded percentage. A03 has a FOIR of 50.0017%, shown as 50.00%, and it fails.
+- The affordable amount is found by trying each ₹1,000 step down from the maximum, at most 1,000 steps, with the same rounded EMI the applicant would pay. An inverse formula would need a correction for that rounding.
+- A fact that could not be confirmed is `null`. A rule that needs it returns `NOT_EVALUATED`, which can never lead to Approve.
+- A rejection cannot rest on a disputed figure.
+
+Rules and formulas are in [LENDING_POLICY.md](LENDING_POLICY.md). Limits are in `backend/policy/demo-1.0.json` and wording and precedence in `policy.py`.
+
+## Review, corrections and the final decision
+
+```mermaid
+sequenceDiagram
+  actor O as Officer
+  participant A as API
+  participant D as Postgres
+  O->>A: Confirm or correct a fact, with a reason
+  A->>D: Keep the original, add a correction
+  A->>A: Run the nine rules again, no model call
+  A->>D: Add a new assessment and a history event
+  A-->>O: New suggestion
+  O->>A: Save an edited note for this assessment
+  O->>A: Decide on this assessment
+  alt A newer assessment, changed details or a new policy version
+    A-->>O: 409, review the latest one first
+  else Differs from the suggestion without a reason
+    A-->>O: 422, give a reason
+  else
+    A->>D: Save the decision, final note and history event
+    A-->>O: Final. The file can only be viewed or deleted
+  end
+```
+
+Extracted values, corrections, assessments and decisions are separate rows, so it is always possible to see what the AI read, what the officer changed and what the policy said at each point. The history is append-only through the API. It is not protected against someone with direct database access.
+
 ## Workspaces and accounts
 
 Every application belongs to one workspace. A workspace belongs either to a guest or to an account, and the database enforces that it is exactly one of the two. **Try Demo** opens the dashboard as a guest, with no sign-in.
@@ -103,6 +272,26 @@ Every application belongs to one workspace. A workspace belongs either to a gues
 Vercel proxies `/api`, so the cookies are first-party. Child tables carry `workspace_id` too, with composite foreign keys, so the database refuses a link across workspaces.
 
 **Signing in**
+
+```mermaid
+sequenceDiagram
+  actor B as Browser
+  participant A as API
+  participant G as Google
+  participant D as Postgres
+  B->>A: Ask for a nonce
+  A-->>B: HttpOnly cookie with a secret, and its hash
+  B->>G: Google button, with the hash
+  G-->>B: Signed ID token containing the hash
+  B->>A: Token, and whether to bring guest work
+  A->>A: Check signature, audience, issuer, expiry and nonce
+  A->>D: Find or create the user by Google's permanent ID
+  opt Bring guest work
+    A->>D: Move applications, all or nothing
+  end
+  A->>D: Save the hash of a new session, 14 days
+  A-->>B: Session cookie. Guest cookie removed
+```
 
 1. The sign-in page asks for a nonce. The API puts a secret in an `HttpOnly` cookie and returns only its hash.
 2. Google's button returns an ID token that Google has signed, with that hash inside.
@@ -123,7 +312,23 @@ No other page loads anything from Google. Without `GOOGLE_CLIENT_ID`, sign-in is
 - There is no button yet to delete an account or to sign out everywhere.
 - The app cannot tell whether a document is synthetic. It relies on the notice and the confirmation at upload.
 
-## Public access protection
+## Security boundaries
+
+```mermaid
+flowchart LR
+  subgraph U[Not trusted]
+    B[Browser input]
+    P[PDF content]
+    L[Model answers]
+  end
+  B -->|Origin check, schema, workspace filter, limits| C[Application code]
+  P -->|type, size, pages, unpacked size, image size| C
+  L -->|schema, quote on the page, value in the quote, row checks| C
+  C --> D[(Postgres<br/>composite keys per workspace)]
+```
+
+The model is treated as an untrusted source, like the document it read. It holds no keys, tools or database access.
+
 
 - PDF only, checked by content as well as name. Up to 5 MB and 20 pages each, and 8 files per application. Page content may unpack to at most 2 MB, so a small file cannot use up the server's memory.
 - Up to 25 applications per workspace.
@@ -139,9 +344,103 @@ No other page loads anything from Google. Without `GOOGLE_CLIENT_ID`, sign-in is
 
 **Connection.** `app/db.py` reads `DATABASE_URL`. Connections to any host other than a local one use SSL. Neon suspends when idle, so the pool tests each connection before use and renews it after five minutes. Server-side prepared statements are off, because Neon's pooled address does not support them reliably. Errors shown or returned never include the address or credentials. Alembic uses `DIRECT_DATABASE_URL` when it is set, because migrations need a connection that is not pooled.
 
+**Entities**
+
+```mermaid
+erDiagram
+  users ||--o{ user_sessions : "signs in with"
+  users |o--o| workspaces : owns
+  workspaces ||--o{ applications : holds
+  applications ||--o{ documents : has
+  applications ||--o{ processing_runs : "is read by"
+  applications ||--o{ model_answers : "keeps until a run succeeds"
+  applications ||--o{ fact_corrections : "is corrected by"
+  applications ||--o{ audit_events : logs
+  applications ||--o| decisions : "ends with"
+  processing_runs ||--o{ facts : finds
+  processing_runs ||--o{ assessments : leads_to
+  assessments ||--o| decisions : "is decided on"
+  users {
+    uuid id PK
+    text google_sub UK
+    text email
+  }
+  user_sessions {
+    uuid user_id FK
+    text token_hash UK
+    timestamptz expires_at
+  }
+  workspaces {
+    uuid id PK
+    uuid user_id FK "or token_hash, never both"
+    text token_hash UK
+  }
+  applications {
+    uuid id PK
+    uuid workspace_id FK
+    numeric requested_amount
+    int tenure_months
+    jsonb declared_emis "null means not answered"
+    text status
+  }
+  documents {
+    uuid application_id FK
+    text type
+    text sha256 "unique in an application"
+    bytea content
+  }
+  processing_runs {
+    uuid application_id FK
+    text status "one active per application"
+    int attempt
+    timestamptz lease_expires_at
+    jsonb result
+  }
+  model_answers {
+    uuid application_id FK
+    text key UK "hash of prompt and page"
+    jsonb answer
+  }
+  facts {
+    uuid run_id FK
+    text key
+    numeric value "set only when verified"
+    text status
+    jsonb evidence "page, quote, box"
+  }
+  fact_corrections {
+    uuid application_id FK
+    text key
+    numeric original_value
+    numeric corrected_value
+    text reason
+  }
+  assessments {
+    uuid run_id FK
+    text policy_version
+    jsonb rule_results
+    text recommendation
+    text draft_note
+  }
+  decisions {
+    uuid assessment_id FK
+    text outcome
+    text final_note
+    text override_reason
+  }
+  audit_events {
+    uuid application_id FK
+    text actor
+    text action
+    jsonb details
+  }
+```
+
+`usage_counters` (scope, day, count) stands alone. Every table below `applications` also carries `workspace_id`.
+
 **Tables**
 
-All tables have a UUID key and a creation time. Money is `NUMERIC(14,2)`.
+All tables except `usage_counters` have a UUID key and a creation time. Money is `NUMERIC(14,2)`.
 
 | Table | Main columns |
 | --- | --- |
@@ -250,8 +549,44 @@ render.yaml, frontend/vercel.json   deployment
 
 Policy limits live only in `demo-1.0.json`. The API, policy page and tests read them from there.
 
-## Deployment
+## Deployment and failure recovery
 
-- **Hosted:** Vercel, Render and Neon, described in [DEPLOYMENT.md](DEPLOYMENT.md). Alembic migrations run before the API starts.
-- **Local:** see the README. Planned: `docker compose up` for the frontend, API and Postgres.
-- Render's free service sleeps, so the app shows a "starting up" state on the first request.
+Vercel serves the web app, Render runs the API and Neon holds the data. The steps are in [DEPLOYMENT.md](DEPLOYMENT.md). Alembic migrations run before the API starts. Locally, two commands start the API and the web app, as the [README](../README.md#run-it-locally) shows.
+
+| What fails | What happens |
+| --- | --- |
+| Groq is out of quota, slow or down | Gemini takes over for that page. The page and the history say so |
+| Both providers are unavailable | The run stops with the cause for each. Finished answers are kept for the next try |
+| A model answer is invalid or not on the page | Asked once more. Then the fact stays empty and the file is referred |
+| The note fails its checks, or no model can write it | A plain template is used and labelled |
+| The API restarts normally | The current run goes back to the queue |
+| The API crashes | The next process claims the run when its 90-second lease ends, up to three attempts |
+| An old worker wakes up late | Its writes are refused, because the attempt number has moved on |
+| The database is asleep or drops a connection | Connections are tested before use. If it cannot be reached, the API answers with a plain error |
+| Render is asleep | The app says it is starting up, and waits |
+| Two tabs or a double click | One active run per application and one decision, enforced by the database |
+
+## Trade-offs, scale and known limits
+
+| Decision | What it costs | When to change it |
+| --- | --- | --- |
+| Worker inside the API process | One file at a time, and it competes with requests for memory | With paid model limits: a separate worker service claiming from the same table. The lease already allows several |
+| PDFs in Postgres | Fills a 500 MB free database | At real volume: object storage, with only a key in the table |
+| One page per model call | More calls and some repeated prompt tokens | Not soon. Short pages make quotes easier to check and a failure cheaper to repeat |
+| Strict quote checks | Some right answers are refused, and the file is referred | Measure on real files first. A false referral costs minutes, a false approval costs money |
+| Provider rest times in memory | After a restart, one call is wasted to learn them again. Two processes would not share them | When there is more than one process |
+| Cookie sessions through one address | The web app and API must sit behind one proxy | If a partner needs the API: separate keys for machines |
+| Free tiers | Daily limits, sleep, and providers that may use submitted data | Before any real document: paid plans with a data agreement |
+
+**How far it scales.** The assignment speaks of hundreds of files a week. By model time alone, one worker would take roughly 10 to 15 seconds a file, so the volume is small. The limits today are the free model quotas, the 300 MB of stored files and the daily caps, not the design. This is an estimate from single runs. No load test has been done.
+
+**Known limits**
+
+- Scanned pages are refused. There is no OCR, and only English was tried.
+- An undeclared EMI whose wording says neither "EMI" nor "loan", labelled "other" by the model, would go unnoticed.
+- Detecting instructions in documents is weak. The protection is that the model cannot calculate or decide.
+- PDFs are read in the API process. A file that draws one form many times can still take more time and memory than its size suggests. A separate process with a memory limit would close this.
+- No roles, second approver, account deletion or sign-out everywhere.
+- Render's `/docs` and `/openapi.json` are public. They describe the routes and hold no data.
+- Opening pages and reading data have no limit per visitor.
+- gpt-oss-120b, the first-choice model, has no evaluation score yet. See [EVALUATION.md](EVALUATION.md).
