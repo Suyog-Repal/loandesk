@@ -3,6 +3,7 @@ import { Shell } from './components/Shell'
 import { ApplicationFile } from './pages/ApplicationFile'
 import { Applications } from './pages/Applications'
 import { Dashboard } from './pages/Dashboard'
+import { LendingPolicy } from './pages/LendingPolicy'
 import { NewApplication } from './pages/NewApplication'
 
 function NotFound() {
@@ -22,6 +23,7 @@ export const routes = [{
     { path: '/applications', element: <Applications /> },
     { path: '/applications/new', element: <NewApplication /> },
     { path: '/applications/:id', element: <ApplicationFile /> },
+    { path: '/policy', element: <LendingPolicy /> },
     { path: '*', element: <NotFound /> },
   ],
 }]

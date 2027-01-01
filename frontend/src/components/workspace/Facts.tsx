@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { Check, CircleAlert, CircleHelp, PencilLine } from 'lucide-react'
 import { sendBody, type ApplicationDetail, type DocumentItem, type Evidence, type Fact } from '../../lib/api'
 import { factBasis, factNames, factValue, isCount } from '../../lib/facts'
@@ -54,13 +54,14 @@ function Correct({ fact, application, onSaved, onClose }: { fact: Fact; applicat
 }
 
 function Item({ fact, file, editable, active, onOpen, onSaved }: { fact: Fact; file: ApplicationDetail; editable: boolean; active?: Evidence; onOpen: (source: Source) => void; onSaved: (file: ApplicationDetail) => void }) {
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState(false), heading = useRef<HTMLHeadingElement>(null)
+  const close = () => { heading.current?.focus(); setEditing(false) } // the form is about to go, and would take the focus with it
   const { icon: Icon, tone, label } = states[fact.status === 'verified' && fact.differences.some(d => !d.settled) ? 'disputed' : fact.status], name = factNames[fact.key], set = fact.status === 'officer_confirmed'
   const changed = set && fact.value !== fact.extracted_value
   return <li className="py-6"><article aria-label={name}>
     <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-      <div><h3 className="text-sm font-medium text-soft">{name}</h3>
-        <p className={'mt-0.5 text-2xl font-semibold tracking-tight ' + (fact.value === null ? 'text-soft' : '')}>{factValue(fact.key, fact.value)}</p></div>
+      <div><h3 ref={heading} tabIndex={-1} className="text-sm font-medium text-soft">{name}</h3>
+        <p key={fact.value} className={'fade mt-0.5 text-2xl font-semibold tracking-tight ' + (fact.value === null ? 'text-soft' : '')}>{factValue(fact.key, fact.value)}</p></div>
       <div className="flex items-center gap-3"><span className={'inline-flex items-center gap-1.5 text-sm font-semibold ' + tone}><Icon size={16} strokeWidth={2.25} aria-hidden />{label}</span>
         {editable && !editing && <Button variant="outline" onClick={() => setEditing(true)} aria-label={`${fact.value === null ? 'Enter' : 'Correct'} ${name.toLowerCase()}`}>{fact.value === null ? 'Enter value' : 'Correct'}</Button>}</div></div>
     <p className="mt-1 max-w-prose text-sm text-soft">{factBasis[fact.key]}</p>
@@ -69,7 +70,7 @@ function Item({ fact, file, editable, active, onOpen, onSaved }: { fact: Fact; f
       {d.settled ? <Check size={16} className="mt-0.5 shrink-0 text-approve" aria-hidden /> : <CircleAlert size={16} className="mt-0.5 shrink-0" aria-hidden />}<span>{d.message}{d.settled && ' Settled by the officer.'}</span></p>)}
     {set && fact.correction && <p className="mt-3 border-l-2 border-[#b07a1c] pl-3 text-sm">{changed ? <>Read from the documents as <strong className="font-semibold">{factValue(fact.key, fact.extracted_value)}</strong>. Corrected</> : 'Confirmed as read'} on {time(fact.correction.created_at)}: {fact.correction.reason}</p>}
     {fact.needs_confirmation && fact.correction && <p className="mt-3 text-sm font-medium text-refer">An earlier correction to {factValue(fact.key, fact.correction.corrected_value)} no longer applies, because the documents or details now read differently. Check this figure again.</p>}
-    {editing && <Correct fact={fact} application={file.application.id} onClose={() => setEditing(false)} onSaved={f => { setEditing(false); onSaved(f) }} />}
+    {editing && <Correct fact={fact} application={file.application.id} onClose={close} onSaved={f => { close(); onSaved(f) }} />}
     {fact.evidence.length > 0 && <div className="mt-4"><p className="text-sm font-medium">{plural(fact.evidence.length, 'line')} read by AI</p><Quotes items={fact.evidence} documents={file.documents} active={active} onOpen={onOpen} /></div>}
   </article></li>
 }

@@ -2,11 +2,13 @@ const rupees = (digits: number) => new Intl.NumberFormat('en-IN', { style: 'curr
 const whole = rupees(0), withPaise = rupees(2)
 const day = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
 const moment = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+const clock = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', second: '2-digit' })
 const ago = new Intl.RelativeTimeFormat('en', { numeric: 'auto', style: 'short' })
 
 export const inr = (amount: string | number) => (Number.isInteger(Number(amount)) ? whole : withPaise).format(Number(amount))
 export const date = (iso: string) => day.format(new Date(iso))
 export const time = (iso: string) => moment.format(new Date(iso))
+export const clockTime = (iso: string) => clock.format(new Date(iso))
 /** What an officer types, such as ₹3,00,000, as the API wants it. */
 export const plain = (text: string) => text.replace(/[₹,\s]/g, '')
 export const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`

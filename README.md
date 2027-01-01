@@ -2,7 +2,7 @@
 
 A copilot for NBFC credit officers. It reads an applicant's salary slips and bank statement, checks them against a lending policy and drafts a decision note. The officer makes the decision.
 
-**In progress.** Working today: reading the synthetic PDFs with a model on Groq, checking every value against the page, exact loan calculations, nine policy rules, a drafted note, a REST API that stores applications, corrections, decisions and history in Postgres, and an interface with a dashboard, sample applicants, document upload, and a workspace that shows each figure beside its source page, lets the officer correct it and checks the policy again. Recording a decision works in the API but not yet in the interface.
+**In progress.** Working today: reading the synthetic PDFs with a model on Groq, checking every value against the page, exact loan calculations, nine policy rules, a drafted note, a REST API that stores applications, corrections, decisions and history in Postgres, and an interface with a dashboard, sample applicants, document upload, and a workspace that shows each figure beside its source page, lets the officer correct it, checks the policy again and records the final decision with its history.
 
 The lending policy and every applicant are synthetic. Do not use this for real credit decisions or with real documents.
 

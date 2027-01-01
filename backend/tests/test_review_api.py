@@ -399,6 +399,26 @@ def test_an_outdated_assessment_cannot_be_decided(browser):
     refused(browser.decide(app_id, old["assessment"]["id"], "REFER"), 409, "newer_assessment")
 
 
+def test_a_result_under_an_older_policy_cannot_be_decided(browser, monkeypatch):
+    app_id, view = browser.assessed()
+    newer = api.load_policy().model_copy(update={"version": "demo-1.1"})
+    monkeypatch.setattr(api, "load_policy", lambda: newer)
+    assert browser.view(app_id)["assessment"]["is_current"] is False
+    assert browser.get("/api/applications").json()["items"][0]["recommendation"] is None
+    refused(browser.decide(app_id, view["assessment"]["id"], "APPROVE"), 409, "policy_changed")
+    refused(browser.put(f"/api/applications/{app_id}/note", json={"assessment_id": view["assessment"]["id"], "text": "x"}), 409, "policy_changed")
+    monkeypatch.undo()
+    assert sql("SELECT count(*) FROM decisions")[0][0] == 0
+
+
+def test_a_decision_keeps_its_result_when_the_policy_changes_later(browser, monkeypatch):
+    app_id, view = browser.assessed()
+    browser.decide(app_id, view["assessment"]["id"], "APPROVE")
+    newer = api.load_policy().model_copy(update={"version": "demo-1.1"})
+    monkeypatch.setattr(api, "load_policy", lambda: newer)
+    assert browser.view(app_id)["assessment"]["is_current"] is True
+
+
 def test_two_decisions_at_once_record_one(browser):
     app_id, view = browser.assessed()
     with ThreadPoolExecutor(4) as pool:

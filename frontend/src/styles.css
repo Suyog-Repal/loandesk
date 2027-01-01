@@ -29,12 +29,20 @@ html:has(dialog:modal) { overflow: hidden; }
 body { color: var(--color-ink); }
 button:enabled, summary, select, label:has(input:enabled) { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--color-plum); outline-offset: 2px; }
+/* Headings that only receive focus from code, to say where the reader now is. */
+[tabindex="-1"]:focus-visible { outline: none; }
 .on-shell :focus-visible { outline-color: #fff; }
 
 @layer base { dialog { color: inherit; } }
-dialog::backdrop { background: rgb(40 31 37 / .45); }
+dialog::backdrop { background: rgb(40 31 37 / .45); animation: fade .16s ease-out; }
 dialog[open] { animation: appear .16s ease-out; }
 dialog.drawer[open] { animation-name: slide; }
+/* Motion answers something the officer did, is short, and only moves opacity and transforms. */
+.fade { animation: fade .18s ease-out; }
+.appear { animation: appear .2s ease-out; }
+.grow { transform-origin: left; animation: grow .45s cubic-bezier(.2, .7, .2, 1); }
+@keyframes fade { from { opacity: 0; } }
+@keyframes grow { from { transform: scaleX(0); } }
 @keyframes appear { from { opacity: 0; transform: translateY(6px); } }
 @keyframes slide { from { transform: translateX(-100%); } }
 

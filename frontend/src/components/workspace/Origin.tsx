@@ -1,8 +1,9 @@
-import { Calculator, PencilLine, ScanText } from 'lucide-react'
+import { Calculator, FileText, PencilLine, ScanText } from 'lucide-react'
 
 const origins = {
   ai: { icon: ScanText, tone: 'text-plum', label: 'Read by AI' },
   derived: { icon: ScanText, tone: 'text-plum', label: 'From lines AI read' },
+  template: { icon: FileText, tone: 'text-ink', label: 'From a template, no AI' },
   written: { icon: ScanText, tone: 'text-plum', label: 'Written by AI' },
   code: { icon: Calculator, tone: 'text-ink', label: 'Calculated, no AI' },
   officer: { icon: PencilLine, tone: 'text-refer', label: 'Set by the officer' },

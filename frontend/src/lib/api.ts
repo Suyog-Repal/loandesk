@@ -29,14 +29,28 @@ export interface AuditItem {
 }
 export interface ActivityItem extends AuditItem { application_id: string; applicant: string }
 export interface Sample { id: string; name: string; employer: string; requested_amount: string; tenure_months: number; purpose: string }
+/** Amounts and percentages are text. */
 export interface Policy {
   version: string
+  notice: string
   annual_rate_percent: string
-  max_foir_percent: string
-  max_income_multiple: string
-  statement_months: number
   min_tenure_months: number
   max_tenure_months: number
+  statement_months: number
+  min_age: number
+  max_age_at_maturity: number
+  min_monthly_income: string
+  max_foir_percent: string
+  max_bounces: number
+  reject_bounces: number
+  min_balance_in_emis: string
+  min_employment_months: number
+  min_loan_amount: string
+  max_loan_amount: string
+  max_income_multiple: string
+  max_salary_difference_percent: string
+  loan_amount_step: string
+  emi_match_tolerance: string
 }
 export interface DocumentItem { id: string; type: DocumentType; filename: string; size: number; page_count: number }
 
@@ -91,7 +105,7 @@ export interface ApplicationDetail {
   facts: Fact[]
   assessment: Assessment | null
   officer_note: { text: string; is_current: boolean } | null
-  decision: { outcome: Outcome; final_note: string; override_reason: string | null; created_at: string } | null
+  decision: { assessment_id: string; outcome: Outcome; final_note: string; override_reason: string | null; created_at: string } | null
 }
 
 export class ApiError extends Error {

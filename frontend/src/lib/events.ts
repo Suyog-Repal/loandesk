@@ -2,7 +2,7 @@ import type { AuditItem, FactKey } from './api'
 import { factNames } from './facts'
 import { plural } from './format'
 
-const word: Record<string, string> = { APPROVE: 'approval', REFER: 'referral', REJECT: 'rejection' }
+export const word: Record<string, string> = { APPROVE: 'approval', REFER: 'referral', REJECT: 'rejection' }
 const done: Record<string, string> = { APPROVE: 'Approved', REFER: 'Referred', REJECT: 'Rejected' }
 
 export function describe({ action, details }: AuditItem, count: number) {

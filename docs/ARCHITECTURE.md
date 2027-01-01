@@ -1,6 +1,6 @@
 # LoanDesk architecture
 
-Status: the calculations, policy rules, PDF reading, extraction with Groq and note drafting are implemented and tested, along with the project scaffolds. The database, anonymous workspaces, background processing and REST API are implemented and tested. The dashboard, applications list and underwriting workspace are implemented. Recording decisions in the interface, the policy page, Gemini and deployment are planned.
+Status: the calculations, policy rules, PDF reading, extraction with Groq and note drafting are implemented and tested, along with the project scaffolds. The database, anonymous workspaces, background processing and REST API are implemented and tested. The interface is implemented, from the dashboard to the final decision. Gemini, accounts, a landing page and deployment are planned.
 
 ## Overview
 
@@ -129,7 +129,7 @@ All tables have a UUID key and a creation time. Money is `NUMERIC(14,2)`.
 | `audit_events` | workspace_id, application_id, actor, action, details |
 | `usage_counters` | scope, day, count |
 
-Assessments, decisions and audit events are only ever added. A change creates a new assessment. A decision names its assessment, and the API refuses it with 409 if a newer one exists. Deleting a workspace removes everything in it.
+Assessments, decisions and audit events are only ever added. A change creates a new assessment. A decision names its assessment, and the API refuses it with 409 if a newer one exists, if the details or documents have changed, or if the lending policy has a new version. Deleting a workspace removes everything in it.
 
 ## API
 
@@ -165,8 +165,8 @@ All routes are under `/api`. Errors use one shape: `{"error": {"code", "message"
 | `/` | Dashboard: counts by stage, recent applications and activity, underwriting figures, sample applicants |
 | `/applications` | The whole queue, with search, status filter, sorting and deletion. The view is kept in the address |
 | `/applications/new` | Applicant details, then documents |
-| `/applications/:id` | Workspace with six sections: documents, extracted facts beside their source page, financial assessment, policy checks, decision note and audit history. Editing the note and recording the decision are planned |
-| `/policy` | Rules and formulas. Planned |
+| `/applications/:id` | Workspace with six sections: documents, extracted facts beside their source page, financial assessment, policy checks, decision note and audit history. The decision note section also holds the editor and the final decision |
+| `/policy` | The nine rules, their limits from the API, precedence and formulas |
 
 Each application is in one stage: approved, referred or rejected once the officer has decided, processing while a run is active, and otherwise pending. Pending therefore includes files that failed or are ready to decide.
 
@@ -175,6 +175,10 @@ Each application is in one stage: approved, referred or rejected once the office
 | Under 768px | Navigation drawer. Queue as a list. The source page opens over the facts |
 | 768 to 1279px | Icon sidebar. One main column, and the source page opens over it |
 | 1280px and over | Collapsible sidebar. Source page beside the facts |
+
+**Recommendation and decision.** The system "suggests" and the officer "decides", in those words throughout. No choice is preselected. A decision that differs needs a reason, every decision needs a confirmation, and unsaved note changes must be saved or discarded first. A note written for an earlier result is offered to the officer but never used by itself.
+
+**Motion.** Short fades and transforms that answer an action. All of it is off when the system asks for reduced motion.
 
 **Where a figure came from.** Each section says whether its content was read by AI, calculated by code or set by the officer. Quoted lines are what the AI read. Figures are always worked out by code from those lines.
 

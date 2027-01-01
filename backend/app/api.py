@@ -79,11 +79,18 @@ def every(db: Session, table, row: ApplicationRow, *conditions):
     ).all()
 
 
+def still_fits(row: ApplicationRow, policy_version: str | None) -> bool:
+    """A result holds until the inputs or the policy change. A decided application keeps the one it was decided on."""
+    return row.status == "decided" or row.status == "assessed" and policy_version == load_policy().version
+
+
 def reviewed(db: Session, row: ApplicationRow, assessment_id: uuid.UUID) -> AssessmentRow:
     """The latest assessment, if that is the one the officer was looking at."""
     newest = latest(db, AssessmentRow, row)
     if newest.id != assessment_id:
         raise ApiError(409, "newer_assessment", "This is not the latest assessment. Review the latest one first.")
+    if not still_fits(row, newest.policy_version):
+        raise ApiError(409, "policy_changed", "The lending policy has changed since this assessment. Process the application again.")
     return newest
 
 
@@ -123,7 +130,7 @@ def list_applications(db: Db, workspace: Owner, status: Status | None = None) ->
         .order_by(AssessmentRow.application_id, AssessmentRow.created_at.desc()).subquery()
     )
     rows = db.execute(
-        select(ApplicationRow, newest.c.recommendation, newest.c.calculations, newest.c.rule_results, DecisionRow.outcome)
+        select(ApplicationRow, newest.c.recommendation, newest.c.calculations, newest.c.rule_results, newest.c.policy_version, DecisionRow.outcome)
         .outerjoin(newest, newest.c.application_id == ApplicationRow.id).outerjoin(DecisionRow, DecisionRow.application_id == ApplicationRow.id)
         .where(ApplicationRow.workspace_id == workspace.id).order_by(ApplicationRow.created_at.desc())
     ).all()
@@ -131,10 +138,10 @@ def list_applications(db: Db, workspace: Owner, status: Status | None = None) ->
     for row, *_ in rows:
         counts[row.status] = counts.get(row.status, 0) + 1
     items = []
-    for row, recommendation, calculations, rules, outcome in rows:
+    for row, recommendation, calculations, rules, version, outcome in rows:
         if status not in (None, row.status):
             continue
-        current = row.status in ("assessed", "decided")
+        current = still_fits(row, version)
         items.append(ApplicationSummary(
             **{k: getattr(row, k) for k in ("id", "name", "employer", "requested_amount", "tenure_months", "application_date", "status", "created_at")},
             outcome=outcome, recommendation=recommendation if current else None,
@@ -215,7 +222,7 @@ def get_application(db: Db, workspace: Owner, application_id: uuid.UUID) -> Appl
     assessment = latest(db, AssessmentRow, row)
     decision = latest(db, DecisionRow, row)
     source = db.get(Run, assessment.run_id) if assessment else None
-    current = row.status in ("assessed", "decided")
+    current = assessment is not None and still_fits(row, assessment.policy_version)
     return ApplicationDetail(
         application=ApplicationView.model_validate(row),
         documents=[DocumentView.model_validate(d) for d in every(db, DocumentRow, row)],

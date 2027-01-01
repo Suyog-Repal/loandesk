@@ -163,7 +163,7 @@ class ProblemView(BaseModel):
 
 class AssessmentView(BaseModel):
     id: uuid.UUID
-    is_current: bool = Field(description="False once the application or its documents have changed.")
+    is_current: bool = Field(description="False once the application, its documents or the lending policy has changed.")
     policy_version: str
     recommendation: Outcome
     calculations: dict[str, Decimal | None]

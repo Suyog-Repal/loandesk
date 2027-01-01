@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { routes } from './App'
 import { problems, type Values } from './components/ApplicationForm'
 import type { ApplicationDetail, Fact } from './lib/api'
+import { policyRules } from './lib/policy'
 import { documentWindow } from './lib/requirements'
 
 const fact = (values: Partial<Fact>): Fact => ({ key: 'bounce_count', value: '2', status: 'verified', extracted_value: '2', reason: null, evidence: [], correction: null, differences: [], needs_confirmation: false, ...values })
@@ -105,6 +106,118 @@ test('a template note says so, and why', async () => {
   open('note')
   expect(await screen.findByText('No AI draft was used, so this note comes from a fixed template. Reason: The model\'s usage limit is reached.')).toBeTruthy()
   expect(screen.queryByText('Written by AI')).toBeNull()
+})
+
+const decide = async () => within(await screen.findByRole('form', { name: 'Your decision' }))
+const decisions = () => bodies('POST /applications/a1/decision')
+
+test('a decision needs a choice, a reason to override, and a confirmation', async () => {
+  open('note')
+  const form = await decide(), record = () => fireEvent.click(form.getByRole('button', { name: 'Record decision' }))
+  expect(form.getAllByRole<HTMLInputElement>('radio').some(r => r.checked)).toBe(false) // the suggestion is never preselected
+  record()
+  expect(form.getByText('Choose a decision.')).toBeTruthy()
+  fireEvent.click(form.getByRole('radio', { name: /Refer/ }))
+  expect(form.queryByLabelText('Reason for overriding')).toBeNull()
+  fireEvent.click(form.getByRole('radio', { name: 'Approve' }))
+  fireEvent.change(form.getByLabelText('Reason for overriding'), { target: { value: '  ' } })
+  record()
+  expect(form.getByText('Give a reason, in a few words.')).toBeTruthy()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  fireEvent.change(form.getByLabelText('Reason for overriding'), { target: { value: ' Long-standing customer ' } })
+  record()
+  expect(decisions()).toEqual([])
+  answer['POST /applications/a1/decision'] = () => {
+    view = { ...view, application: { ...view.application, status: 'decided' }, decision: { assessment_id: 's1', outcome: 'APPROVE', final_note: 'Draft recommendation: Refer', override_reason: 'Long-standing customer', created_at: '2027-01-04T07:00:00Z' } }
+    return { status: 201, body: {} }
+  }
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Record decision' }))
+  const heading = await screen.findByRole('heading', { name: /Final decision.*Approved/ })
+  expect(decisions()).toEqual([{ assessment_id: 's1', outcome: 'APPROVE', override_reason: 'Long-standing customer' }])
+  expect(document.activeElement).toBe(heading)
+  expect(screen.getByText('Overridden by the officer')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: /Save note|Record decision|Edit details|Process/ })).toBeNull()
+})
+
+test('the note is saved, restored and kept while looking at another section', async () => {
+  open('note')
+  const note = () => screen.getByLabelText<HTMLTextAreaElement>('Note')
+  await screen.findByLabelText('Note')
+  fireEvent.change(note(), { target: { value: 'My note' } })
+  fireEvent.click(screen.getByRole('link', { name: /Policy checks/ }))
+  fireEvent.click(await screen.findByRole('link', { name: /Decision note.*unsaved/ }))
+  expect(note().value).toBe('My note')
+  // Unsaved text would be left out of the decision, so it has to be settled first.
+  expect((await decide()).getByRole<HTMLButtonElement>('button', { name: 'Record decision' }).disabled).toBe(true)
+  answer['PUT /applications/a1/note'] = () => ({ body: { text: 'My note', is_current: true } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save note' }))
+  expect(await screen.findByText('Your saved version')).toBeTruthy()
+  expect(bodies('PUT /applications/a1/note')).toEqual([{ assessment_id: 's1', text: 'My note' }])
+  fireEvent.click(screen.getByRole('button', { name: 'Restore draft' }))
+  expect(note().value).toBe('Draft recommendation: Refer')
+  fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }))
+  expect(note().value).toBe('My note')
+})
+
+test('leaving with an unsaved note asks first', async () => {
+  open('note')
+  fireEvent.change(await screen.findByLabelText('Note'), { target: { value: 'My note' } })
+  fireEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Lending policy' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Leave without saving the note?' })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Keep editing' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(screen.getByLabelText<HTMLTextAreaElement>('Note').value).toBe('My note')
+})
+
+test('a note for an earlier result is offered, not used', async () => {
+  view.officer_note = { text: 'Older note', is_current: false }
+  open('note')
+  expect((await screen.findByLabelText<HTMLTextAreaElement>('Note')).value).toBe('Draft recommendation: Refer')
+  fireEvent.click(screen.getByRole('button', { name: 'Use my earlier note' }))
+  expect(screen.getByLabelText<HTMLTextAreaElement>('Note').value).toBe('Older note')
+})
+
+test('an outdated result cannot be decided', async () => {
+  view.assessment!.is_current = false; view.application.status = 'draft'
+  open('note')
+  expect(await screen.findByText(/out of date, so it cannot be edited or decided/)).toBeTruthy()
+  expect(screen.queryByRole('form')).toBeNull()
+})
+
+test('a result replaced elsewhere is refused, reloaded and has to be chosen again', async () => {
+  open('note')
+  const form = await decide()
+  fireEvent.click(form.getByRole('radio', { name: /Refer/ }))
+  fireEvent.click(form.getByRole('button', { name: 'Record decision' }))
+  answer['POST /applications/a1/decision'] = () => {
+    view = { ...view, assessment: { ...view.assessment!, id: 's2', recommendation: 'REJECT' } }
+    return { status: 409, body: { error: { code: 'newer_assessment', message: 'This is not the latest assessment. Review the latest one first.' } } }
+  }
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Record decision' }))
+  expect((await screen.findByRole('alert')).textContent).toContain('not the latest assessment')
+  await waitFor(() => expect(screen.getByRole('radio', { name: /Reject.*As suggested/ })).toBeTruthy())
+  expect(screen.getAllByRole<HTMLInputElement>('radio').some(r => r.checked)).toBe(false)
+})
+
+test('the history shows corrections, what each reassessment changed, and the decision', async () => {
+  const event = (id: string, action: string, details: object) => ({ id, action, actor: 'officer', details, created_at: '2027-01-04T05:00:00Z' })
+  answer['GET /applications/a1/audit'] = () => ({ body: [event('1', 'processing_completed', { recommendation: 'REFER' }), event('2', 'fact_corrected', { key: 'bounce_count', original: '2', value: '1', reason: 'Bank error', recommendation: 'APPROVE' }),
+    event('3', 'decision_recorded', { outcome: 'REJECT', recommendation: 'APPROVE', override_reason: 'Employer closing' })] })
+  open('history')
+  const [decision, correction] = await screen.findAllByRole('listitem').then(all => all.filter(l => l.querySelector('time')))
+  expect(decision!.textContent).toMatch(/Final decision.*Rejected.*overriding the system, which suggested Approve.*Employer closing/)
+  expect(correction!.textContent).toMatch(/2 changed to 1Reason: Bank errorPolicy checked again: Refer.*became.*Approve/)
+})
+
+test('the policy page takes every limit from the API', async () => {
+  const policy = { version: 'demo-9', notice: 'Synthetic.', annual_rate_percent: '14', min_tenure_months: 12, max_tenure_months: 60, statement_months: 3, min_age: 22, max_age_at_maturity: 61, min_monthly_income: '26000', max_foir_percent: '45', max_bounces: 2, reject_bounces: 5,
+    min_balance_in_emis: '1', min_employment_months: 18, min_loan_amount: '60000', max_loan_amount: '900000', max_income_multiple: '11', max_salary_difference_percent: '9', loan_amount_step: '1000', emi_match_tolerance: '1' }
+  expect(policyRules(policy).map(r => r.id)).toEqual(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9'])
+  answer['GET /policy'] = () => ({ body: policy })
+  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/policy'] })} />)
+  const rules = (await screen.findByRole('heading', { name: 'The nine rules' })).closest('section')!.textContent
+  for (const limit of ['22', '61', '₹26,000', '45%', 'At most 2', 'Reject at 5 or more', '18 completed months', '₹60,000 to ₹9,00,000', '11 times', '9%']) expect(rules).toContain(limit)
+  expect(screen.getByText('demo-9')).toBeTruthy()
 })
 
 test('a failed run says why and can be tried again', async () => {

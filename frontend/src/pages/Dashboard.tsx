@@ -37,10 +37,12 @@ export function Dashboard() {
   if (!data) return error ? <><h1 className="mb-5 text-3xl font-semibold tracking-tight">Dashboard</h1><ErrorState onRetry={reload}>{error}</ErrorState></>
     : <div className="space-y-12"><SkeletonFigures label="Loading applications" /><Skeleton rows={4} label="Loading recent applications" /></div>
   if (data.items.length === 0) return <Welcome />
+  const next = (['assessed', 'failed', 'processing', 'draft'] as const).find(s => data.counts[s])
   return <div className="space-y-12">
     {error && <ErrorState onRetry={reload}>These figures may be out of date. {error}</ErrorState>}
-    <div><h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">{headline(data)}</h1>
-      <p className="mt-2 mb-8 max-w-prose text-soft">Suggestions come from the synthetic policy{policy && ` ${policy.version}`}. You make each decision.</p>
+    <div><div className="mb-8 flex flex-wrap items-end justify-between gap-x-8 gap-y-4"><div><h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">{headline(data)}</h1>
+      <p className="mt-2 max-w-prose text-soft">Suggestions come from the <Link to="/policy" className="underline decoration-line underline-offset-4 hover:text-plum hover:decoration-plum">synthetic policy{policy && ` ${policy.version}`}</Link>. You make each decision.</p></div>
+      {next && <ButtonLink to={`/applications?stage=${next}`} variant="outline">{next === 'assessed' ? 'Start reviewing' : 'Show files'}</ButtonLink>}</div>
       <Register items={data.items} /></div>
     <div className="grid gap-x-14 gap-y-12 xl:grid-cols-[minmax(0,2.1fr)_minmax(0,1fr)]">
       <section aria-labelledby="recent"><div className="mb-3 flex items-baseline justify-between gap-4"><h2 id="recent" className="text-lg font-semibold">Recent applications</h2>
