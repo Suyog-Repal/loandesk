@@ -1,14 +1,28 @@
-export function App() {
-  return (
-    <>
-      <header className="bg-shell px-4 py-3 font-semibold text-white sm:px-6">LoanDesk</header>
-      <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
-        <h1 className="text-2xl font-semibold">Loan underwriting desk</h1>
-        <p className="mt-2 text-soft">The dashboard is not built yet.</p>
-        <p role="note" className="mt-6 border-l-2 border-refer bg-refer-tint px-4 py-3 text-refer">
-          Demonstration only. Upload synthetic documents, never real ones.
-        </p>
-      </main>
-    </>
-  )
+import { createBrowserRouter, Link } from 'react-router'
+import { Shell } from './components/Shell'
+import { ApplicationFile } from './pages/ApplicationFile'
+import { Applications } from './pages/Applications'
+import { Dashboard } from './pages/Dashboard'
+import { NewApplication } from './pages/NewApplication'
+
+function NotFound() {
+  return <><h1 className="text-3xl font-semibold tracking-tight">Page not found</h1>
+    <p className="mt-2 text-soft">The address may be wrong. <Link to="/" className="font-semibold text-plum underline underline-offset-4">Go to the dashboard</Link></p></>
 }
+
+function Crash() {
+  return <main className="mx-auto max-w-prose px-6 py-20"><h1 className="text-2xl font-semibold">This page stopped working</h1>
+    <p className="mt-2 mb-5 text-soft">Your applications are saved. Reload the page to continue.</p>
+    <a href="/" className="font-semibold text-plum underline underline-offset-4">Reload LoanDesk</a></main>
+}
+
+export const routes = [{
+  element: <Shell />, errorElement: <Crash />, children: [
+    { path: '/', element: <Dashboard /> },
+    { path: '/applications', element: <Applications /> },
+    { path: '/applications/new', element: <NewApplication /> },
+    { path: '/applications/:id', element: <ApplicationFile /> },
+    { path: '*', element: <NotFound /> },
+  ],
+}]
+export const createRouter = () => createBrowserRouter(routes)

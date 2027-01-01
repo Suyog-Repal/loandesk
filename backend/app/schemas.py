@@ -66,6 +66,12 @@ class SessionView(View):
     notice: str
 
 
+class OpenRule(View):
+    rule_id: str
+    name: str
+    result: Literal["REFER", "REJECT", "NOT_EVALUATED"]
+
+
 class ApplicationSummary(View):
     id: uuid.UUID
     name: str
@@ -76,6 +82,8 @@ class ApplicationSummary(View):
     status: Status
     recommendation: Outcome | None = Field(description="From the latest assessment, if it still fits the inputs.")
     outcome: Outcome | None
+    foir_percent: Decimal | None = Field(description="From the same assessment as the recommendation.")
+    open_rules: list[OpenRule] = Field(description="Rules of that assessment that did not pass.")
     created_at: datetime
 
 
@@ -196,3 +204,25 @@ class AuditView(View):
     action: str
     details: dict[str, Any]
     created_at: datetime
+
+
+class ActivityItem(AuditView):
+    application_id: uuid.UUID
+    applicant: str
+
+
+class Activity(BaseModel):
+    items: list[ActivityItem]
+
+
+class SampleView(BaseModel):
+    id: str
+    name: str
+    employer: str
+    requested_amount: Decimal
+    tenure_months: int
+    purpose: str = Field(description="What the case demonstrates.")
+
+
+class SampleList(BaseModel):
+    items: list[SampleView]

@@ -1,8 +1,8 @@
 # LoanDesk
 
-A copilot for NBFC credit officers. It will read an applicant's salary slips and bank statement, check them against a lending policy and draft a decision note. The officer makes the decision.
+A copilot for NBFC credit officers. It reads an applicant's salary slips and bank statement, checks them against a lending policy and drafts a decision note. The officer makes the decision.
 
-**In progress.** Working today: reading the synthetic PDFs with a model on Groq, checking every value against the page, exact loan calculations, nine policy rules, a drafted note, and a REST API that stores applications, corrections, decisions and history in Postgres. The interface comes next.
+**In progress.** Working today: reading the synthetic PDFs with a model on Groq, checking every value against the page, exact loan calculations, nine policy rules, a drafted note, a REST API that stores applications, corrections, decisions and history in Postgres, and an interface with a dashboard, sample applicants, document upload and results. Correcting facts and recording decisions work in the API but not yet in the interface.
 
 The lending policy and every applicant are synthetic. Do not use this for real credit decisions or with real documents.
 
@@ -41,6 +41,8 @@ To check the database connection, set `DATABASE_URL` in the same file and run `.
 .venv\Scripts\python -m alembic upgrade head
 .venv\Scripts\python -m uvicorn app.main:app --reload
 ```
+
+With `npm run dev` also running, open http://localhost:5173 and choose a sample applicant.
 
 The routes are described at http://localhost:8000/docs. Call `POST /api/session` there first.
 

@@ -6,7 +6,7 @@ import uuid
 from typing import Annotated, Literal
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, File, Form, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
 from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -16,10 +16,11 @@ from app.config import settings
 from app.documents import MAX_BYTES, DocumentError, parse_pdf
 from app.errors import ApiError, ErrorBody
 from app.review import COUNTS, applies, latest_corrections, reassess, record, shown
+from app.samples import samples
 from app.schemas import (
-    ApplicationDetail, ApplicationIn, ApplicationList, ApplicationPatch, ApplicationSummary, ApplicationView, AssessmentView,
+    Activity, ActivityItem,    ApplicationDetail, ApplicationIn, ApplicationList, ApplicationPatch, ApplicationSummary, ApplicationView, AssessmentView,
     AuditView, CorrectionView, DecisionIn, DecisionView, DocumentType, DocumentView, FactIn, FactKey, FactView, NoteIn, NoteView,
-    RunView, SessionView, Status,
+    RunView, SampleList, SampleView, SessionView, Status,
 )
 from app.tables import (
     ApplicationRow, AssessmentRow, AuditEvent, DecisionRow, DocumentRow, FactCorrection, FactRow, Run, Workspace,
@@ -118,27 +119,42 @@ def start_session(db: Db, request: Request, response: Response) -> SessionView:
 @router.get("/applications", tags=["Applications"], summary="List applications, newest first")
 def list_applications(db: Db, workspace: Owner, status: Status | None = None) -> ApplicationList:
     newest = (
-        select(AssessmentRow.recommendation).where(AssessmentRow.application_id == ApplicationRow.id)
-        .order_by(AssessmentRow.created_at.desc()).limit(1).scalar_subquery()
+        select(AssessmentRow).distinct(AssessmentRow.application_id).where(AssessmentRow.workspace_id == workspace.id)
+        .order_by(AssessmentRow.application_id, AssessmentRow.created_at.desc()).subquery()
     )
     rows = db.execute(
-        select(ApplicationRow, newest, DecisionRow.outcome).outerjoin(DecisionRow, DecisionRow.application_id == ApplicationRow.id)
+        select(ApplicationRow, newest.c.recommendation, newest.c.calculations, newest.c.rule_results, DecisionRow.outcome)
+        .outerjoin(newest, newest.c.application_id == ApplicationRow.id).outerjoin(DecisionRow, DecisionRow.application_id == ApplicationRow.id)
         .where(ApplicationRow.workspace_id == workspace.id).order_by(ApplicationRow.created_at.desc())
     ).all()
     counts: dict[str, int] = {}
     for row, *_ in rows:
         counts[row.status] = counts.get(row.status, 0) + 1
-    return ApplicationList(counts=counts, items=[
-        ApplicationSummary(
+    items = []
+    for row, recommendation, calculations, rules, outcome in rows:
+        if status not in (None, row.status):
+            continue
+        current = row.status in ("assessed", "decided")
+        items.append(ApplicationSummary(
             **{k: getattr(row, k) for k in ("id", "name", "employer", "requested_amount", "tenure_months", "application_date", "status", "created_at")},
-            recommendation=recommendation if row.status in ("assessed", "decided") else None, outcome=outcome,
-        ) for row, recommendation, outcome in rows if status in (None, row.status)
-    ])
+            outcome=outcome, recommendation=recommendation if current else None,
+            foir_percent=calculations["foir_percent"] if current else None,
+            open_rules=[r for r in rules if r["result"] != "PASS"] if current else [],
+        ))
+    return ApplicationList(counts=counts, items=items)
 
 
-@router.post("/applications", tags=["Applications"], summary="Create an application", status_code=201)
-def create_application(db: Db, workspace: Owner, body: ApplicationIn) -> ApplicationView:
-    application = checked(body.model_dump())
+@router.get("/activity", tags=["Applications"], summary="Recent events across the workspace, newest first")
+def activity(db: Db, workspace: Owner, limit: Annotated[int, Query(ge=1, le=100)] = 20) -> Activity:
+    rows = db.execute(
+        select(AuditEvent, ApplicationRow.name).join(ApplicationRow, ApplicationRow.id == AuditEvent.application_id)
+        .where(ApplicationRow.workspace_id == workspace.id).order_by(AuditEvent.created_at.desc()).limit(limit)
+    ).all()
+    return Activity(items=[ActivityItem(**AuditView.model_validate(e).model_dump(), application_id=e.application_id, applicant=name) for e, name in rows])
+
+
+def _add_application(db: Session, workspace: Workspace, values: dict, **details) -> ApplicationRow:
+    application = checked(values)
     db.get(Workspace, workspace.id, with_for_update=True)  # two requests at once must not both pass the limit
     used = db.scalar(select(func.count()).select_from(ApplicationRow).where(ApplicationRow.workspace_id == workspace.id))
     if used >= settings.max_applications:
@@ -146,7 +162,45 @@ def create_application(db: Db, workspace: Owner, body: ApplicationIn) -> Applica
     row = ApplicationRow(workspace_id=workspace.id, **columns(application))
     db.add(row)
     db.flush()
-    record(db, row, "application_created")
+    record(db, row, "application_created", **details)
+    return row
+
+
+def _add_document(db: Session, row: ApplicationRow, type: str, filename: str, content: bytes, pages: int) -> DocumentRow:
+    document = DocumentRow(
+        workspace_id=row.workspace_id, application_id=row.id, type=type, filename=filename,
+        sha256=hashlib.sha256(content).hexdigest(), size=len(content), page_count=pages, content=content,
+    )
+    db.add(document)
+    row.status = "draft"
+    db.flush()
+    record(db, row, "document_added", document_id=str(document.id), type=type)
+    return document
+
+
+@router.post("/applications", tags=["Applications"], summary="Create an application", status_code=201)
+def create_application(db: Db, workspace: Owner, body: ApplicationIn) -> ApplicationView:
+    row = _add_application(db, workspace, body.model_dump())
+    db.commit()
+    return ApplicationView.model_validate(row)
+
+
+@router.get("/samples", tags=["Applications"], summary="Synthetic applicants to try")
+def list_samples() -> SampleList:
+    return SampleList(items=[SampleView(id=x.id, purpose=x.purpose, **{k: x.application[k] for k in ("name", "employer", "requested_amount", "tenure_months")}) for x in samples().values()])
+
+
+@router.post("/applications/from-sample/{sample_id}", tags=["Applications"], summary="Create an application from a sample, with its documents", status_code=201)
+def create_from_sample(db: Db, workspace: Owner, sample_id: str) -> ApplicationView:
+    """Processing is not started, because each run uses some of the daily model quota."""
+    sample = samples().get(sample_id)
+    if sample is None:
+        raise ApiError(404, "not_found", "The sample was not found.")
+    row = _add_application(db, workspace, sample.application, sample=sample.id)
+    for path in sample.files():
+        content = path.read_bytes()
+        kind = "salary_slip" if path.name.startswith("salary") else "bank_statement"
+        _add_document(db, row, kind, path.name, content, len(parse_pdf(path.name, content)))
     db.commit()
     return ApplicationView.model_validate(row)
 
@@ -250,14 +304,7 @@ def upload_document(
     if type == "bank_statement" and any(d.type == type for d in existing):
         raise ApiError(409, "statement_exists", "There is already a bank statement. Remove it first.")
     name = "".join(c for c in (file.filename or "") if unicodedata.category(c)[0] != "C").replace("\\", "/").rsplit("/", 1)[-1].strip()
-    document = DocumentRow(
-        workspace_id=row.workspace_id, application_id=row.id, type=type, filename=name[-150:] or "document.pdf",
-        sha256=digest, size=len(content), page_count=pages, content=content,
-    )
-    db.add(document)
-    row.status = "draft"
-    db.flush()
-    record(db, row, "document_added", document_id=str(document.id), type=type)
+    document = _add_document(db, row, type, name[-150:] or "document.pdf", content, pages)
     db.commit()
     return DocumentView.model_validate(document)
 

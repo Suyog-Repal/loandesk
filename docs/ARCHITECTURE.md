@@ -16,7 +16,7 @@ One frontend, one API and one database. There is no queue service, vector store 
 
 | Choice | Reason |
 | --- | --- |
-| React, TypeScript, Vite, Tailwind, shadcn/ui | Requested. Only the shadcn components in use are added |
+| React, TypeScript, Vite, Tailwind | Requested. The few shared components are in `components/ui` and dialogs use the browser's own `<dialog>`, so no shadcn/ui component has been needed yet |
 | FastAPI and Pydantic | Typed validation of requests and model output |
 | Postgres, SQLAlchemy, Alembic | Decisions and history need transactions |
 | PDFs stored in Postgres | Render's free disk is temporary. Suits a demo, not real volume |
@@ -138,9 +138,11 @@ All routes are under `/api`. Errors use one shape: `{"error": {"code", "message"
 | Route | Purpose |
 | --- | --- |
 | `POST /session` | Create or resume the anonymous workspace |
-| `GET /applications` | Queue with status filter |
+| `GET /applications` | Queue with status filter, and for each current assessment its FOIR and the rules that did not pass |
+| `GET /activity` | Recent events across the workspace |
+| `GET /samples` | The eleven development applicants. Needs no session |
 | `POST /applications` | Create an application |
-| `POST /applications/from-sample/{id}` | Create one from a development sample. Planned, with the dashboard |
+| `POST /applications/from-sample/{id}` | Create one from a development sample, with its PDFs. Processing is a separate step. Hold-out cases are never offered |
 | `GET /applications/{id}` | Application, run status, facts, latest assessment and decision |
 | `PATCH /applications/{id}` | Change the applicant's details. Needs processing again |
 | `DELETE /applications/{id}` | Delete an application and its documents |
@@ -159,10 +161,13 @@ All routes are under `/api`. Errors use one shape: `{"error": {"code", "message"
 
 | Page | Contents |
 | --- | --- |
-| `/` | Dashboard: queue, counts by status, new application, sample applicants |
+| `/` | Dashboard: counts by stage, recent applications and activity, underwriting figures, sample applicants |
+| `/applications` | The whole queue, filtered by stage |
 | `/applications/new` | Applicant details, then documents |
-| `/applications/:id` | Workspace: documents, facts, assessment, note and decision, history |
-| `/policy` | Rules and formulas |
+| `/applications/:id` | Today: details, documents, processing and a read-only result. Planned: facts with their source page, corrections, note, decision and history |
+| `/policy` | Rules and formulas. Planned |
+
+Each application is in one stage: approved, referred or rejected once the officer has decided, processing while a run is active, and otherwise pending. Pending therefore includes files that failed or are ready to decide.
 
 | Width | Layout |
 | --- | --- |

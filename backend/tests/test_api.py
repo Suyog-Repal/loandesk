@@ -64,7 +64,7 @@ def test_an_unused_workspace_expires_with_everything_in_it(browser):
     assert sql("SELECT count(*) FROM documents")[0][0] == 0
 
 
-PUBLIC = {"/api/session", "/api/policy", "/api/health"}
+PUBLIC = {"/api/session", "/api/policy", "/api/health", "/api/samples"}
 BODIES = {
     "PATCH": {"name": "Other"}, "facts": {"value": "1", "reason": "test"},
     "note": {"assessment_id": str(uuid.uuid4()), "text": "x"}, "decision": {"assessment_id": str(uuid.uuid4()), "outcome": "APPROVE"},
@@ -72,7 +72,7 @@ BODIES = {
 
 
 def call(client, method, path, app_id, doc_id):
-    url = path.format(application_id=app_id, document_id=doc_id, key="bounce_count")
+    url = path.format(application_id=app_id, document_id=doc_id, key="bounce_count", sample_id="A01")
     if path.endswith("/documents"):
         return client.upload(app_id, SLIP)
     body = BODIES.get("PATCH" if method == "PATCH" else path.rsplit("/", 1)[-1] if "facts" not in path else "facts")
@@ -85,7 +85,7 @@ def test_no_route_reaches_another_workspace(browser, method, path):
     app_id, view = browser.assessed()
     before = (view, browser.get(f"/api/applications/{app_id}/audit").json())
     stranger, doc_id = Browser(), view["documents"][0]["id"]
-    if "{" in path:
+    if "{application_id}" in path or "{document_id}" in path:
         missing = call(stranger, method, path, uuid.uuid4(), uuid.uuid4())
         other = call(stranger, method, path, app_id, doc_id)
         refused(other, 404, "not_found")
@@ -120,6 +120,39 @@ def test_changes_from_other_sites_are_refused(browser, origin, allowed):
 
 
 # Applications
+
+def test_a_sample_arrives_with_its_documents(browser):
+    from test_dataset import APPLICANTS
+    offered = browser.get("/api/samples").json()["items"]
+    assert [s["id"] for s in offered] == list(APPLICANTS) and offered[0]["purpose"] == "Clean, comfortable case"
+    app_id = browser.post("/api/applications/from-sample/A10").json()["id"]
+    view = browser.view(app_id)
+    assert (view["application"]["name"], view["application"]["status"]) == ("Aditya Bhosale", "draft")
+    assert [d["type"] for d in view["documents"]] == ["bank_statement", *["salary_slip"] * 3]
+    browser.process(app_id)
+    item = browser.get("/api/applications").json()["items"][0]
+    assert (item["recommendation"], item["foir_percent"], [r["rule_id"] for r in item["open_rules"]]) == ("REFER", "27.50", ["R4", "R8"])
+    for unknown in ("H01", "A99", "..%2F..%2Fholdout"):  # hold-out cases are never offered
+        refused(browser.post(f"/api/applications/from-sample/{unknown}"), 404, "not_found")
+
+
+def test_the_list_shows_the_latest_assessment_only_while_it_fits(browser):
+    app_id, _ = browser.assessed("A10")
+    browser.correct(app_id, "bounce_count", "1")
+    item = browser.get("/api/applications").json()["items"][0]
+    assert [r["rule_id"] for r in item["open_rules"]] == ["R8"]
+    browser.patch(f"/api/applications/{app_id}", json={"tenure_months": 24})
+    item = browser.get("/api/applications").json()["items"][0]
+    assert (item["recommendation"], item["foir_percent"], item["open_rules"]) == (None, None, [])
+
+
+def test_recent_activity_covers_the_workspace_and_nothing_else(browser):
+    Browser().create("A02")
+    browser.create("A01"), browser.create("A04")
+    items = browser.get("/api/activity").json()["items"]
+    assert [(i["action"], i["applicant"]) for i in items] == [("application_created", "Sagar Pawar"), ("application_created", "Ananya Deshmukh")]
+    assert len(browser.get("/api/activity", params={"limit": 1}).json()["items"]) == 1
+
 
 def test_create_list_update_and_delete(browser):
     first, second = browser.create(), browser.create("A04")

@@ -3,7 +3,7 @@
 /* Palette and type shared with ClauseGuardAI. */
 @theme {
   --font-sans: "Instrument Sans Variable", "Segoe UI", system-ui, sans-serif;
-  /* Quoted document text only. */
+  /* Written documents only: quotes and decision notes. Never for the interface. */
   --font-doc: "Source Serif 4 Variable", Georgia, serif;
 
   --color-ground: #f1ece8;
@@ -21,11 +21,22 @@
   --color-refer: #7d5000;
   --color-refer-tint: #f8edd5;
   --color-approve: #2b6348;
+  --color-approve-tint: #e5eee7;
 }
 
 html { color-scheme: light; background: var(--color-ground); }
+html:has(dialog:modal) { overflow: hidden; }
 body { color: var(--color-ink); }
+button:enabled, summary, select, label:has(input:enabled) { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--color-plum); outline-offset: 2px; }
+.on-shell :focus-visible { outline-color: #fff; }
+
+@layer base { dialog { color: inherit; } }
+dialog::backdrop { background: rgb(40 31 37 / .45); }
+dialog[open] { animation: appear .16s ease-out; }
+dialog.drawer[open] { animation-name: slide; }
+@keyframes appear { from { opacity: 0; transform: translateY(6px); } }
+@keyframes slide { from { transform: translateX(-100%); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation: none !important; transition: none !important; }
