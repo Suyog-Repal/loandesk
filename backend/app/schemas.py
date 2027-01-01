@@ -118,6 +118,7 @@ class RunView(View):
     id: uuid.UUID
     status: Literal["queued", "running", "succeeded", "failed"]
     step: Literal["reading_documents", "drafting_note"] | None
+    backup_model: str | None = Field(description="Set while another model stands in for the first one.")
     attempt: int
     error_code: str | None
     error_message: str | None
@@ -161,6 +162,16 @@ class ProblemView(BaseModel):
     message: str
 
 
+class ModelCallView(BaseModel):
+    stage: Literal["salary_slip", "bank_statement", "note"]
+    provider: str
+    model: str
+    seconds: float
+    prompt_tokens: int
+    completion_tokens: int
+    fallback_reason: str | None = Field(description="Why the first provider did not answer. Null when it did.")
+
+
 class AssessmentView(BaseModel):
     id: uuid.UUID
     is_current: bool = Field(description="False once the application, its documents or the lending policy has changed.")
@@ -174,8 +185,9 @@ class AssessmentView(BaseModel):
     draft_note: str
     note_source: Literal["model", "template"]
     note_fallback_reason: str | None
-    provider: str
+    provider: str = Field(description="Read the documents. Several are joined by 'and'.")
     model: str
+    model_calls: list[ModelCallView] = Field(description="One per page read, then the note. Empty for runs from before this was recorded.")
     prompt_version: str
     created_at: datetime
 

@@ -26,7 +26,7 @@ def plain(value):
 
 
 class FakeLLM:
-    name, model = "fake", "fake-1"
+    name, model, last = "fake", "fake-1", None
 
     def __init__(self, edit=None, fail=()):
         """edit changes an answer before it is returned. fail lists the schemas that raise an error."""

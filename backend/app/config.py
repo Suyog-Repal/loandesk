@@ -10,9 +10,11 @@ class Settings(BaseSettings):
     database_url: SecretStr | None = None
     direct_database_url: SecretStr | None = None  # for migrations only
     llm_provider: Literal["groq", "gemini"] = "groq"
+    llm_fallback: Literal["groq", "gemini", "none"] = "gemini"  # used only when its key is set
     groq_api_key: SecretStr | None = None
     groq_model: Literal["openai/gpt-oss-120b", "openai/gpt-oss-20b"] = "openai/gpt-oss-120b"
     gemini_api_key: SecretStr | None = None
+    gemini_model: Literal["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash"] = "gemini-3.5-flash-lite"
 
     cookie_secure: bool = True
     allowed_origins: list[str] = ["http://localhost:5173"]  # besides the API's own address
@@ -21,8 +23,9 @@ class Settings(BaseSettings):
     proxy_secret: SecretStr | None = None
     workspace_days: int = 30
 
-    # The free model tier allows about 100 calls a day, and one run uses five or more.
-    daily_runs: int = 20
+    # Groq's free tier covers about 20 runs a day, at five calls or more each. The rest go to the fallback provider.
+    # This caps what all visitors together can use. The two limits below stop one visitor from using it up.
+    daily_runs: int = 60
     daily_runs_per_ip: int = 15
     daily_runs_per_workspace: int = 10
     daily_sessions_per_ip: int = 50

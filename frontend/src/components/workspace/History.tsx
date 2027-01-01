@@ -32,7 +32,7 @@ function Detail({ item: { action, details: d }, previous }: { item: AuditItem; p
   }
   const line = action === 'application_updated' && Array.isArray(d.fields) ? `Changed: ${d.fields.map(f => fields[f] ?? f).join(', ')}. Earlier results no longer apply.`
     : action === 'document_removed' ? 'Earlier results no longer apply.' : action === 'application_created' && d.sample ? `From sample ${d.sample}.`
-      : action === 'processing_completed' && d.model ? `Documents read by ${d.model}.` : action === 'processing_failed' ? `Cause: ${String(d.code).replaceAll('_', ' ')}.` : null
+      : action === 'processing_completed' && d.model ? `Documents read by ${d.model}.${d.fallback_reason ? ` A backup model stepped in. Cause: ${d.fallback_reason}.` : ''}` : action === 'processing_failed' ? `Cause: ${String(d.code).replaceAll('_', ' ')}.` : null
   return line && <p>{line}</p>
 }
 

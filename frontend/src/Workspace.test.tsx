@@ -12,7 +12,7 @@ const salary = 'Salary slip and bank credit differ by more than 10% in Dec 2026.
 const file = (): ApplicationDetail => ({
   application: { id: 'a1', name: 'Kavita Nair', date_of_birth: '1990-01-01', employer: 'Pench Textiles', application_date: '2027-01-04', requested_amount: '250000.00', tenure_months: 36, declared_emis: [], status: 'assessed', created_at: '2027-01-04T05:00:00Z' },
   documents: [{ id: 'd1', type: 'bank_statement', filename: 'statement.pdf', size: 20000, page_count: 2 }],
-  run: { id: 'r1', status: 'succeeded', step: null, attempt: 1, error_message: null, created_at: '2027-01-04T05:00:00Z' },
+  run: { id: 'r1', status: 'succeeded', step: null, backup_model: null, attempt: 1, error_message: null, created_at: '2027-01-04T05:00:00Z' },
   facts: [
     fact({ key: 'net_monthly_income', value: '40000.00', extracted_value: '40000.00', differences: [{ message: salary, settled: false }], evidence: [{ document: 'd1', page: 2, quote: '30-12-2026 SALARY 40,000.00', box: [59.5, 84.2, 119, 168.4] }] }),
     fact({ key: 'average_balance', value: null, extracted_value: null, status: 'missing', reason: 'bank statement is missing or unreadable' }), fact({}),
@@ -230,6 +230,12 @@ test('a failed run says why and can be tried again', async () => {
   fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }))
   expect((await screen.findByText('Reading the documents')).closest('li')!.getAttribute('aria-current')).toBe('step')
   expect(bodies('POST /applications/a1/process')).toHaveLength(1)
+})
+
+test('a switch to the backup model is shown while it reads', async () => {
+  view = { ...view, application: { ...view.application, status: 'processing' }, run: { ...view.run!, status: 'running', step: 'reading_documents', backup_model: 'gemini-m' } }
+  open()
+  expect((await screen.findByText(/so gemini-m is standing in/)).getAttribute('role')).toBe('status')
 })
 
 test('outdated results say so and cannot be corrected', async () => {

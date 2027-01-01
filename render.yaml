@@ -28,6 +28,8 @@ services:
         sync: false
       - key: GROQ_API_KEY
         sync: false
+      - key: GEMINI_API_KEY # optional: without it there is no fallback
+        sync: false
       - key: ALLOWED_ORIGINS # a JSON list
         sync: false
       - key: PROXY_SECRET # copy the generated value to Vercel
@@ -36,6 +38,10 @@ services:
         value: groq
       - key: GROQ_MODEL
         value: openai/gpt-oss-120b
+      - key: LLM_FALLBACK
+        value: gemini
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
       # Believes X-Forwarded-For. Safe only together with PROXY_SECRET, because Vercel writes that header itself.
       - key: FORWARDED_ALLOW_IPS
         value: "*"

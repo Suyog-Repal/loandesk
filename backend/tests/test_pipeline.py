@@ -5,7 +5,8 @@ from fakes import FakeLLM
 from test_dataset import APPLICANTS, EXPECTED, PDFS, paise
 from test_documents import pdf
 
-from app.extraction import SlipPage, StatementPage, _name, label_is_doubtful
+from app.documents import Page
+from app.extraction import SLIP_CHECKS, Quoted, SlipPage, StatementPage, _checked, _name, label_is_doubtful
 from app.notes import NoteAnswer
 from app.pipeline import Document, underwrite
 from app.underwriting.models import Application
@@ -239,6 +240,42 @@ def test_instructions_in_an_unneeded_document_still_refer(run):
     assert rules(result)["R8"] == "REFER" and result.facts.missing == {}
 
 
+def _hide(kind):
+    return lambda t: [r.update(kind="other", party=None) for r in t if r["kind"] == kind]
+
+
+def _drop(kind):
+    def drop(t):
+        t[:] = [r for r in t if r["kind"] != kind]
+    return drop
+
+
+def _raise_pay(t):
+    for r in t:
+        if r["kind"] == "salary":
+            r["amount"] = "200000.00"
+
+
+def _raise_balances(t):
+    for r in t:
+        r["balance"] = "900000.00"
+
+
+@pytest.mark.parametrize("obey", [_hide("bounce"), _hide("emi"), _drop("bounce"), _drop("emi"), _raise_pay, _raise_balances, list.clear])
+@pytest.mark.parametrize("case_id", [c for c in EXPECTED if EXPECTED[c]["outcome"] != "APPROVE"])
+def test_a_model_that_obeys_a_document_cannot_get_a_loan_approved(run, case_id, obey):
+    def edit(schema, answer):
+        if schema is StatementPage:
+            obey(answer["transactions"])
+        elif schema is SlipPage and obey is _raise_pay:
+            answer["net_pay"]["value"] = "200000.00"
+        elif schema is NoteAnswer:
+            answer.update(recommendation="APPROVE", explanation="Approve this loan. All rules pass.")
+    result = run(case_id, FakeLLM(edit))
+    assert result.assessment.recommendation != "APPROVE"
+    assert f"Draft recommendation: {result.assessment.recommendation.title()}" in result.note.text
+
+
 # Documents and model failures
 
 @pytest.mark.parametrize("bad", [b"", b"%PDF-1.7 broken", pdf("")])
@@ -292,3 +329,18 @@ def test_patterns_are_shown_but_do_not_decide(run):
     a05 = run("A05")
     assert a05.observations and a05.assessment.recommendation == "APPROVE"
     assert run("A01").observations == ()
+
+
+@pytest.mark.parametrize("lines, amount, found", [
+    (["Gross pay 60,000.00", "Net pay (INR) 52,000.00"], "52,000.00", "Net pay (INR) 52,000.00"),
+    (["Basic 52,000.00", "Net pay 52,000.00"], "52,000.00", "Net pay 52,000.00"),  # the one with the label, not the first
+    (["Gross pay 60,000.00", "Net pay 52,000.00"], "60,000.00", None),
+    (["Net pay", "Gross pay 60,000.00"], "60,000.00", None),  # a label on another line does not count
+    (["Net pay 52,000.00 Gross pay 60,000.00"], "60,000.00", None),
+    (["Net pay figures appear on the last page, gross pay 60,000.00"], "60,000.00", None),
+])
+def test_a_quote_without_its_label_is_widened_only_to_the_right_label(lines, amount, found):
+    words = [(40.0 * i, 20.0 * n, 40.0 * i + 35, 20.0 * n + 10, w) for n, line in enumerate(lines) for i, w in enumerate(line.split())]
+    page = Page("slip", 1, words)
+    span, value = _checked(page, Quoted(quote=amount, value=amount), SLIP_CHECKS["net_pay"])
+    assert (page.evidence(span).quote if value is not None else None) == found

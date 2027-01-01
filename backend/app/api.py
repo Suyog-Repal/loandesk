@@ -260,6 +260,7 @@ def _assessment(a: AssessmentRow, run: Run, current: bool) -> AssessmentView:
         **{k: getattr(a, k) for k in (
             "id", "policy_version", "recommendation", "calculations", "draft_note", "note_source", "note_fallback_reason", "created_at")},
         **{k: run.result[k] for k in ("observations", "problems", "instruction_evidence", "provider", "model", "prompt_version")},
+        model_calls=run.result.get("calls", []),
     )
 
 
@@ -374,7 +375,9 @@ def process(db: Db, request: Request, row: Editable) -> RunView:
             raise ApiError(409, "no_documents", "Upload the salary slips and the bank statement first.")
         spend(db, f"run:workspace:{row.workspace_id}", settings.daily_runs_per_workspace, "This workspace has used its processing runs for today.")
         spend(db, client_scope("run", request), settings.daily_runs_per_ip, "Too many processing runs today from this address.")
-        spend(db, "run:all", settings.daily_runs, "The demonstration has used its processing runs for today. Try again tomorrow.")
+        last = latest(db, Run, row)
+        if not (row.status == "failed" and last and last.error_code == "model_unavailable"):  # finishing a counted run is not a new one
+            spend(db, "run:all", settings.daily_runs, "The demonstration has used its processing runs for today. Try again tomorrow.")
         run = Run(workspace_id=row.workspace_id, application_id=row.id)
         db.add(run)
         row.status = "processing"

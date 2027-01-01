@@ -13,7 +13,7 @@ from test_dataset import EXPECTED, PDFS
 from app import api, processing
 from app.config import settings
 from app.extraction import StatementPage
-from app.llm import LLMError, LLMUnavailable
+from app.llm import Call, FallbackProvider, LLMError, LLMUnavailable
 from app.notes import NoteAnswer
 from app.tables import Run
 
@@ -91,6 +91,72 @@ def test_a_model_outage_fails_the_run_and_a_retry_keeps_finished_work(browser, s
     assert [c[2] for c in server.llm.calls] == [StatementPage, NoteAnswer]  # the three slips were not read again
     assert sql("SELECT count(*) FROM model_answers")[0][0] == 0
     assert actions(browser, app_id)[-4:] == ["processing_started", "processing_failed", "processing_started", "processing_completed"]
+
+
+class Standin(FakeLLM):
+    """A provider with a name that answers the first few calls and is then not available."""
+
+    def __init__(self, name, answers=99):
+        super().__init__()
+        self.name, self.model, self.answers = name, f"{name}-m", answers
+
+    def complete(self, *args):
+        self.last = None
+        if len(self.calls) == self.answers:
+            raise LLMUnavailable("The model's usage limit is reached.", "usage limit reached", 600)
+        answer = super().complete(*args)
+        self.last = Call(provider=self.name, model=self.model, seconds=1, prompt_tokens=10, completion_tokens=5)
+        return answer
+
+
+def test_a_switch_midway_keeps_finished_work_and_records_who_did_what(browser, server):
+    groq, gemini = Standin("groq", 2), Standin("gemini")
+    server.llm = FallbackProvider([groq, gemini], {})
+    app_id, view = browser.assessed()
+    a = view["assessment"]
+    assert a["recommendation"] == "APPROVE" and (len(groq.calls), len(gemini.calls)) == (2, 3)
+    assert (a["provider"], a["model"]) == ("groq and gemini", "groq-m and gemini-m")
+    assert [(c["stage"], c["provider"], c["fallback_reason"]) for c in a["model_calls"]] == [
+        ("salary_slip", "groq", None), ("salary_slip", "groq", None), ("salary_slip", "gemini", "usage limit reached"),
+        ("bank_statement", "gemini", "usage limit reached"), ("note", "gemini", "usage limit reached")]
+    assert a["model_calls"][0]["prompt_tokens"] == 10 and view["run"]["backup_model"] is None
+    assert browser.get(f"/api/applications/{app_id}/audit").json()[-1]["details"]["fallback_reason"] == "usage limit reached"
+
+
+def test_the_switch_shows_while_processing(browser, server):
+    seen, app_id = [], browser.filled()
+
+    class Watched(Standin):
+        def complete(self, *args):
+            seen.append(browser.view(app_id)["run"]["backup_model"])
+            return super().complete(*args)
+    server.llm = FallbackProvider([Watched("groq", 1), Watched("gemini")], {})
+    browser.process(app_id)
+    assert seen == [None, None, "gemini-m", "gemini-m", "gemini-m", "gemini-m"]  # before the switch, then each call after it
+
+
+def test_when_both_providers_fail_the_next_try_continues(browser, server):
+    server.llm = FallbackProvider([Standin("groq", 1), Standin("gemini", 2)], {})
+    app_id, view = browser.assessed()
+    message = view["run"]["error_message"]
+    assert view["run"]["error_code"] == "model_unavailable" and view["assessment"] is None
+    assert "Groq: usage limit reached, Gemini: usage limit reached" in message and "finished work is kept" in message
+    server.llm = Standin("gemini")  # even another setup does not repeat what is finished
+    browser.process(app_id)
+    a = browser.view(app_id)["assessment"]
+    assert len(server.llm.calls) == 2 and [c["provider"] for c in a["model_calls"]] == ["groq", "gemini", "gemini", "gemini", "gemini"]
+
+
+def test_continuing_after_an_outage_is_free_only_for_the_shared_limit(browser, server, monkeypatch):
+    monkeypatch.setattr(settings, "daily_runs", 1)
+    monkeypatch.setattr(settings, "daily_runs_per_workspace", 3)
+    server.llm = Standin("groq", 1)
+    app_id, _ = browser.assessed()
+    browser.process(app_id)
+    server.llm = FakeLLM()
+    browser.process(app_id)
+    assert browser.view(app_id)["application"]["status"] == "assessed"
+    refused(browser.post(f"/api/applications/{app_id}/process"), 429, "limit_reached")
 
 
 def test_a_note_outage_still_gives_an_assessment(browser, server):

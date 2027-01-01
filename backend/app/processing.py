@@ -18,8 +18,8 @@ from sqlalchemy.orm import undefer
 from app.config import settings
 from app.db import open_session
 from app.errors import where
-from app.extraction import PROMPT_VERSION
-from app.llm import LLMError, LLMProvider, LLMUnavailable, get_provider
+from app.extraction import PROMPT_VERSION, SlipPage, StatementPage
+from app.llm import FallbackProvider, LLMError, LLMProvider, LLMUnavailable, get_provider
 from app.notes import NoteAnswer
 from app.pipeline import Document, Underwriting, underwrite
 from app.review import corrections_in_use, record, reassess, store_assessment, to_domain
@@ -28,6 +28,7 @@ from app.underwriting.policy import load_policy
 
 log = logging.getLogger("loandesk")
 MAX_ATTEMPTS = 3
+STAGES = {SlipPage: "salary_slip", StatementPage: "bank_statement", NoteAnswer: "note"}
 LEASE, HEARTBEAT = timedelta(seconds=90), 30
 
 
@@ -58,15 +59,43 @@ def _held(claim: Claim):
 
 
 class RecordedLLM:
-    """Keeps each answer as it arrives, so that a repeated attempt does not pay for it again."""
+    """Keeps each answer as it arrives, and who gave it, so that a repeated attempt does not pay for it again."""
+    last = None
 
     def __init__(self, inner: LLMProvider, claim: Claim):
-        self.inner, self.claim, self.name, self.model = inner, claim, inner.name, inner.model
+        self.inner, self.claim, self.calls = inner, claim, []
+        if isinstance(inner, FallbackProvider):
+            inner.on_switch = self._progress
+
+    def _readers(self, field: str) -> str:
+        """Who read the documents. The note may come from another model, and has its own entry in calls."""
+        return " and ".join(dict.fromkeys(c[field] for c in self.calls if c["stage"] != "note")) or getattr(self.inner, field.replace("provider", "name"))
+
+    @property
+    def name(self) -> str:
+        return self._readers("provider")
+
+    @property
+    def model(self) -> str:
+        return self._readers("model")
+
+    def _progress(self, backup_model: str | None) -> None:
+        with open_session() as db:
+            db.execute(update(Run).where(*_held(self.claim)).values(result={"calls": self.calls, "backup_model": backup_model}))
+            db.commit()
+
+    def _note_call(self, schema: type[BaseModel]) -> dict | None:
+        if self.inner.last is None:
+            return None
+        self.calls.append(call := {"stage": STAGES[schema], **self.inner.last.model_dump()})
+        self._progress(call["model"] if call["fallback_reason"] else None)
+        return call
 
     def _key(self, system: str, content: str, schema: type[BaseModel]) -> str:
         if content.startswith("PAGE "):  # the marker lines around a page are random each time
             content = content.split("\n", 1)[1].rsplit("\n", 1)[0]
-        parts = [self.name, self.model, PROMPT_VERSION, schema.__name__, system, content]
+        # Without the provider: finished work counts whichever model did it.
+        parts = [PROMPT_VERSION, schema.__name__, system, content]
         return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
 
     def complete[T: BaseModel](self, system: str, content: str, schema: type[T]) -> T:
@@ -78,16 +107,23 @@ class RecordedLLM:
             saved = db.scalar(select(ModelAnswer.answer).where(ModelAnswer.application_id == c.application_id, ModelAnswer.key == key))
             db.commit()
         if saved is not None:
-            return schema.model_validate(saved)
+            if saved["call"]:
+                self.calls.append(saved["call"])
+            return schema.model_validate(saved["answer"])
         try:
             answer = self.inner.complete(system, content, schema)
         except LLMUnavailable as error:
             if schema is NoteAnswer:
                 raise  # the template note stands in
-            raise RunFailed("model_unavailable", f"{error} Try again later; finished work is kept.") from None
+            when = "in a minute or two" if error.retry_after is not None and error.retry_after <= 120 else "later"
+            raise RunFailed("model_unavailable", f"{error} Try again {when}; finished work is kept.") from None
+        except LLMError:
+            self._note_call(schema)
+            raise
+        call = self._note_call(schema)
         with open_session() as db:
             db.execute(insert(ModelAnswer).values(
-                workspace_id=c.workspace_id, application_id=c.application_id, key=key, answer=answer.model_dump(mode="json"),
+                workspace_id=c.workspace_id, application_id=c.application_id, key=key, answer={"answer": answer.model_dump(mode="json"), "call": call},
             ).on_conflict_do_nothing())
             db.commit()
         return answer
@@ -122,7 +158,7 @@ def _finish_failed(run_id: uuid.UUID, attempt: int, application_id: uuid.UUID, c
             db.commit()
 
 
-def _save(claim: Claim, result: Underwriting) -> None:
+def _save(claim: Claim, result: Underwriting, calls: list[dict]) -> None:
     """Everything or nothing, and only while this worker still holds the run."""
     policy = load_policy()
     with open_session() as db:
@@ -135,7 +171,7 @@ def _save(claim: Claim, result: Underwriting) -> None:
             "facts": result.facts.model_dump(mode="json"), "observations": list(result.observations),
             "problems": [p.model_dump(mode="json") for p in result.problems],
             "instruction_evidence": [e.model_dump(mode="json") for e in result.instruction_evidence],
-            "provider": result.provider, "model": result.model, "prompt_version": result.prompt_version,
+            "provider": result.provider, "model": result.model, "prompt_version": result.prompt_version, "calls": calls,
         }
         facts = [
             FactRow(
@@ -152,6 +188,7 @@ def _save(claim: Claim, result: Underwriting) -> None:
         record(
             db, row, "processing_completed", "system", run_id=str(run.id), assessment_id=str(stored.id),
             recommendation=stored.recommendation, model=result.model, prompt_version=result.prompt_version,
+            fallback_reason=next((c["fallback_reason"] for c in calls if c["fallback_reason"]), None),
         )
         db.commit()
 
@@ -181,7 +218,8 @@ def _attempt(claim: Claim) -> None:
         provider = get_provider(settings)
     except LLMError:
         raise RunFailed("model_not_configured", "The language model is not set up on this server.") from None
-    _save(claim, underwrite(application, documents, RecordedLLM(provider, claim), load_policy()))
+    llm = RecordedLLM(provider, claim)
+    _save(claim, underwrite(application, documents, llm, load_policy()), llm.calls)
 
 
 _current: Claim | None = None  # what this process is working on

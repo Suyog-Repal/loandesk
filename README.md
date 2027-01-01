@@ -2,7 +2,7 @@
 
 A copilot for NBFC credit officers. It reads an applicant's salary slips and bank statement, checks them against a lending policy and drafts a decision note. The officer makes the decision.
 
-**In progress.** Working today: reading the synthetic PDFs with a model on Groq, checking every value against the page, exact loan calculations, nine policy rules, a drafted note, a REST API that stores applications, corrections, decisions and history in Postgres, and an interface with a dashboard, sample applicants, document upload, and a workspace that shows each figure beside its source page, lets the officer correct it, checks the policy again and records the final decision with its history.
+**In progress.** Working today: reading the synthetic PDFs with a model on Groq or, when Groq is not available, Gemini, checking every value against the page, exact loan calculations, nine policy rules, a drafted note, a REST API that stores applications, corrections, decisions and history in Postgres, and an interface with a dashboard, sample applicants, document upload, and a workspace that shows each figure beside its source page, lets the officer correct it, checks the policy again and records the final decision with its history.
 
 The lending policy and every applicant are synthetic. Do not use this for real credit decisions or with real documents.
 
@@ -34,7 +34,8 @@ cd backend
 .venv\Scripts\python evaluate.py A01 A10
 ```
 
-Without case IDs it runs all eleven. Groq's free tier allows about one case a minute and 100 calls a day, and each case uses five or more.
+Without case IDs it runs all eleven and saves the scores. Groq's free tier allows about one case a minute and 100 calls a day, and each case uses five or more. A run that reaches the limit continues where it stopped when started again. Results and more commands are in [docs/EVALUATION.md](docs/EVALUATION.md).
+
 To check the database connection, set `DATABASE_URL` in the same file and run `.venv\Scripts\python -m app.db`. For Neon, also set `DIRECT_DATABASE_URL`, which migrations use. Then create the tables and start the API:
 
 ```powershell
@@ -50,6 +51,7 @@ To rebuild the PDFs, run `backend\.venv\Scripts\python data\generate_pdfs.py` fr
 
 ## Documentation
 
+- [Evaluation: results, failures and limits](docs/EVALUATION.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Deployment to Render and Vercel](docs/DEPLOYMENT.md)
 - [Lending policy and formulas](docs/LENDING_POLICY.md)

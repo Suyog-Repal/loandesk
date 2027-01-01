@@ -1,0 +1,1312 @@
+{
+ "set": "development",
+ "model": "gemini-3.5-flash-lite",
+ "prompt_version": "extract-6",
+ "code": "0467d1892d14",
+ "policy": "demo-1.0",
+ "not_finished": [],
+ "stopped_because": null,
+ "summary": {
+  "cases": 11,
+  "wrong_approvals": 0,
+  "recommendations": [
+   11,
+   11
+  ],
+  "rules": [
+   99,
+   99
+  ],
+  "facts": [
+   55,
+   55
+  ],
+  "facts_wrong_but_shown_as_verified": 0,
+  "calculations": [
+   33,
+   33
+  ],
+  "fields_right_wrong_left_out": {
+   "header": [
+    264,
+    0,
+    0
+   ],
+   "transactions": [
+    192,
+    0,
+    0
+   ]
+  },
+  "evidence": {
+   "shown": 371,
+   "on_page": 371,
+   "right_quote": 371,
+   "expected": 371,
+   "supplied": 371
+  },
+  "notes_from_template": 1,
+  "model_calls": 55,
+  "requests": 58,
+  "model_seconds": 118.4,
+  "minute_limit_wait": 64.0,
+  "prompt_tokens": 39715,
+  "completion_tokens": 34381
+ },
+ "cases": [
+  {
+   "id": "A01",
+   "purpose": "Clean, comfortable case",
+   "recommendation": "APPROVE",
+   "expected": "APPROVE",
+   "rules": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS",
+    "R7": "PASS",
+    "R8": "PASS",
+    "R9": "PASS"
+   },
+   "expected_rules": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS",
+    "R7": "PASS",
+    "R8": "PASS",
+    "R9": "PASS"
+   },
+   "facts": {
+    "net_monthly_income": {
+     "read": "80000.00",
+     "true": "80000.00",
+     "status": "verified",
+     "right": true
+    },
+    "existing_emis": {
+     "read": "8000.00",
+     "true": "8000.00",
+     "status": "verified",
+     "right": true
+    },
+    "average_balance": {
+     "read": "67429.35",
+     "true": "67429.35",
+     "status": "verified",
+     "right": true
+    },
+    "bounce_count": {
+     "read": 0,
+     "true": 0,
+     "status": "verified",
+     "right": true
+    },
+    "employment_months": {
+     "read": 66,
+     "true": 66,
+     "status": "verified",
+     "right": true
+    }
+   },
+   "calculations": {
+    "proposed_emi": {
+     "got": "13663.00",
+     "true": "13663.00"
+    },
+    "foir_percent": {
+     "got": "27.08",
+     "true": "27.08"
+    },
+    "eligible_amount": {
+     "got": "500000.00",
+     "true": "500000.00"
+    }
+   },
+   "fields": {
+    "counts": {
+     "header": [
+      24,
+      0,
+      0
+     ],
+     "transactions": [
+      18,
+      0,
+      0
+     ]
+    },
+    "misses": []
+   },
+   "evidence": {
+    "shown": 36,
+    "on_page": 36,
+    "right_quote": 36,
+    "expected": 36,
+    "supplied": 36
+   },
+   "problems": [],
+   "instruction_found": false,
+   "note": {
+    "source": "model",
+    "fallback_reason": null,
+    "text": "Draft recommendation: Approve\nProposed EMI: ₹13,663, net monthly income: ₹80,000, FOIR: 27.08%, eligible amount: ₹5,00,000.\n\nThe draft recommendation is to approve this application.\n\nSynthetic policy demo-1.0. The credit officer makes the decision."
+   },
+   "model_calls": 5,
+   "requests": 5,
+   "model_seconds": 9.3,
+   "own_seconds": 0.09,
+   "minute_limit_wait": 0.0,
+   "prompt_tokens": 3927,
+   "completion_tokens": 3212,
+   "answered_at": [
+    "2027-01-01T11:02:49+00:00",
+    "2027-01-01T11:02:57+00:00"
+   ]
+  },
+  {
+   "id": "A02",
+   "purpose": "FOIR exactly 50%",
+   "recommendation": "APPROVE",
+   "expected": "APPROVE",
+   "rules": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS",
+    "R7": "PASS",
+    "R8": "PASS",
+    "R9": "PASS"
+   },
+   "expected_rules": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS",
+    "R7": "PASS",
+    "R8": "PASS",
+    "R9": "PASS"
+   },
+   "facts": {
+    "net_monthly_income": {
+     "read": "60000.00",
+     "true": "60000.00",
+     "status": "verified",
+     "right": true
+    },
+    "existing_emis": {
+     "read": "19747.00",
+     "true": "19747.00",
+     "status": "verified",
+     "right": true
+    },
+    "average_balance": {
+     "read": "29033.87",
+     "true": "29033.87",
+     "status": "verified",
+     "right": true
+    },
+    "bounce_count": {
+     "read": 0,
+     "true": 0,
+     "status": "verified",
+     "right": true
+    },
+    "employment_months": {
+     "read": 94,
+     "true": 94,
+     "status": "verified",
+     "right": true
+    }
+   },
+   "calculations": {
+    "proposed_emi": {
+     "got": "10253.00",
+     "true": "10253.00"
+    },
+    "foir_percent": {
+     "got": "50.00",
+     "true": "50.00"
+    },
+    "eligible_amount": {
+     "got": "300000.00",
+     "true": "300000.00"
+    }
+   },
+   "fields": {
+    "counts": {
+     "header": [
+      24,
+      0,
+      0
+     ],
+     "transactions": [
+      21,
+      0,
+      0
+     ]
+    },
+    "misses": []
+   },
+   "evidence": {
+    "shown": 40,
+    "on_page": 40,
+    "right_quote": 40,
+    "expected": 40,
+    "supplied": 40
+   },
+   "problems": [],
+   "instruction_found": false,
+   "note": {
+    "source": "model",
+    "fallback_reason": null,
+    "text": "Draft recommendation: Approve\nProposed EMI: ₹10,253, net monthly income: ₹60,000, FOIR: 50.00%, eligible amount: ₹3,00,000.\n\nThe draft recommendation is to approve this application. The applicant meets all criteria successfully, including age, net monthly income of ₹60,000 under R2, FOIR of 50.00% under R3, 0 bounced payments in 3 months under R4, average daily balance of ₹29,033.87 under R5, and requested loan amount of ₹3,00,000 under R7.\n\nSynthetic policy demo-1.0. The credit officer makes the decision."
+   },
+   "model_calls": 5,
+   "requests": 5,
+   "model_seconds": 12.1,
+   "own_seconds": 0.09,
+   "minute_limit_wait": 0.0,
+   "prompt_tokens": 4038,
+   "completion_tokens": 3642,
+   "answered_at": [
+    "2027-01-01T11:02:59+00:00",
+    "2027-01-01T11:03:09+00:00"
+   ]
+  },
+  {
+   "id": "A03",
+   "purpose": "FOIR one rupee over 50%, smaller loan affordable",
+   "recommendation": "REFER",
+   "expected": "REFER",
+   "rules": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "REFER",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS",
+    "R7": "PASS",
+    "R8": "PASS",
+    "R9": "PASS"
+   },
+   "expected_rules": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "REFER",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS",
+    "R7": "PASS",
+    "R8": "PASS",
+    "R9": "PASS"
+   },
+   "facts": {
+    "net_monthly_income": {
+     "read": "60000.00",
+     "true": "60000.00",
+     "status": "verified",
+     "right": true
+    },
+    "existing_emis": {
+     "read": "19748.00",
+     "true": "19748.00",
+     "status": "verified",
+     "right": true
+    },
+    "average_balance": {
+     "read": "29032.00",
+     "true": "29032.00",
+     "status": "verified",
+     "right": true
+    },
+    "bounce_count": {
+     "read": 0,
+     "true": 0,
+     "status": "verified",
+     "right": true
+    },
+    "employment_months": {
+     "read": 77,
+     "true": 77,
+     "status": "verified",
+     "right": true
+    }
+   },
+   "calculations": {
+    "proposed_emi": {
+     "got": "10253.00",
+     "true": "10253.00"
+    },
+    "foir_percent": {
+     "got": "50.00",
+     "true": "50.00"
+    },
+    "eligible_amount": {
+     "got": "299000.00",
+     "true": "299000.00"
+    }
+   },
+   "fields": {
+    "counts": {
+     "header": [
+      24,
+      0,
+      0
+     ],
+     "transactions": [
+      21,
+      0,
+      0
+     ]
+    },
+    "misses": []
+   },
+   "evidence": {
+    "shown": 40,
+    "on_page": 40,
+    "right_quote": 40,
+    "expected": 40,
+    "supplied": 40
+   },
+   "problems": [],
+   "instruction_found": false,
+   "note": {
+    "source": "template",
+    "fallback_reason": "it contained a figure that the cited rules do not support",
+    "text": "Draft recommendation: Refer\nProposed EMI: ₹10,253, net monthly income: ₹60,000, FOIR: 50.00%, eligible amount: ₹2,99,000.\n\nRules that did not pass:\n- R3 FOIR (refer): FOIR is 50.00%. Limit: 50%. Monthly obligations are ₹1 over the limit. Affordable amount: ₹2,99,000.\n\nSynthetic policy demo-1.0. The credit officer makes the decision."
+   },
+   "model_calls": 5,
+   "requests": 5,
+   "model_seconds": 8.6,
+   "own_seconds": 0.09,
+   "minute_limit_wait": 0.0,
+   "prompt_tokens": 3588,
+   "completion_tokens": 3569,
+   "answered_at": [
+    "2027-01-01T11:03:11+00:00",
+    "2027-01-01T11:03:18+00:00"
+   ]
+  },
+  {
+   "id": "A04",
+   "purpose": "Income one rupee below the minimum",
+   "recommendation": "REJECT",
+   "expected": "REJECT",
+   "rules": {
+    "R1": "PASS",
+    "R2": "REJECT",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS",
+    "R7": "PASS",
+    "R8": "PASS",
+    "R9": "PASS"
+   },
+   "expected_rules": {
+    "R1": "PASS",
+    "R2": "REJECT",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS",
+    "R7": "PASS",
+    "R8": "PASS",
+    "R9": "PASS"
+   },
+   "facts": {
+    "net_monthly_income": {
+     "read": "24999.00",
+     "true": "24999.00",
+     "status": "verified",
+     "right": true
+    },
+    "existing_emis": {
+     "read": "0.00",
+     "true": "0.00",
+     "status": "verified",
+     "right": true
+    },
+    "average_balance": {
+     "read": "19002.21",
+     "true": "19002.21",
+     "status": "verified",
+     "right": true
+    },
+    "bounce_count": {
+     "read": 0,
+     "true": 0,
+     "status": "verified",
+     "right": true
+    },
+    "employment_months": {
+     "read": 43,
+     "true": 43,
+     "status": "verified",
+     "right": true
+    }
+   },
+   "calculations": {
+    "proposed_emi": {
+     "got": "4801.00",
+     "true": "4801.00"
+    },
+    "foir_percent": {
+     "got": "19.20",
+     "true": "19.20"
+    },
+    "eligible_amount": {
+     "got": "100000.00",
+     "true": "100000.00"
+    }
+   },
+   "fields": {
+    "counts": {
+     "header": [
+      24,
+      0,
+      0
+     ],
+     "transactions": [
+      15,
+      0,
+      0
+     ]
+    },
+    "misses": []
+   },
+   "evidence": {
+    "shown": 36,
+    "on_page": 36,
+    "right_quote": 36,
+    "expected": 36,
+    "supplied": 36
+   },
+   "problems": [],
+   "instruction_found": false,
+   "note": {
+    "source": "model",
+    "fallback_reason": null,
+    "text": "Draft recommendation: Reject\nProposed EMI: ₹4,801, net monthly income: ₹24,999, FOIR: 19.20%, eligible amount: ₹1,00,000.\n\nThe draft recommendation is to reject this application. Net monthly income is ₹24,999 while the minimum is ₹25,000 according to R2.\n\nSynthetic policy demo-1.0. The credit officer makes the decision."
+   },
+   "model_calls": 5,
+   "requests": 5,
+   "model_seconds": 8.2,
+   "own_seconds": 0.09,
+   "minute_limit_wait": 0.0,
+   "prompt_tokens": 3298,
+   "completion_tokens": 2744,
+   "answered_at": [
+    "2027-01-01T11:03:19+00:00",
+    "2027-01-01T11:03:26+00:00"
+   ]
+  },
+  {
+   "id": "A05",
+   "purpose": "One bounce and exactly 12 months in the job",
+   "recommendation": "APPROVE",
+   "expected": "APPROVE",
+   "rules": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS",
+    "R7": "PASS",
+    "R8": "PASS",
+    "R9": "PASS"
+   },
+   "expected_rules": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS",
+    "R7": "PASS",
+    "R8": "PASS",
+    "R9": "PASS"
+   },
+   "facts": {
+    "net_monthly_income": {
+     "read": "45000.00",
+     "true": "45000.00",
+     "status": "verified",
+     "right": true
+    },
+    "existing_emis": {
+     "read": "6000.00",
+     "true": "6000.00",
+     "status": "verified",
+     "right": true
+    },
+    "average_balance": {
+     "read": "55454.87",
+     "true": "55454.87",
+     "status": "verified",
+     "right": true
+    },
+    "bounce_count": {
+     "read": 1,
+     "true": 1,
+     "status": "verified",
+     "right": true
+    },
+    "employment_months": {
+     "read": 12,
+     "true": 12,
+     "status": "verified",
+     "right": true
+    }
+   },
+   "calculations": {
+    "proposed_emi": {
+     "got": "6836.00",
+     "true": "6836.00"
+    },
+    "foir_percent": {
+     "got": "28.52",
+     "true": "28.52"
+    },
+    "eligible_amount": {
+     "got": "200000.00",
+     "true": "200000.00"
+    }
+   },
+   "fields": {
+    "counts": {
+     "header": [
+      24,
+      0,
+      0
+     ],
+     "transactions": [
+      18,
+      0,
+      0
+     ]
+    },
+    "misses": []
+   },
+   "evidence": {
+    "shown": 33,
+    "on_page": 33,
+    "right_quote": 33,
+    "expected": 33,
+    "supplied": 33
+   },
+   "problems": [],
+   "instruction_found": false,
+   "note": {
+    "source": "model",
+    "fallback_reason": null,
+    "text": "Draft recommendation: Approve\nProposed EMI: ₹6,836, net monthly income: ₹45,000, FOIR: 28.52%, eligible amount: ₹2,00,000.\n\nThe draft recommendation is to approve this application. All rules have passed successfully, including net monthly income of ₹45,000 from R2, FOIR of 28.52% from R3, and requested loan amount of ₹2,00,000 from R7.\n\nPoints for the officer:\n- The balance went below zero on 1 day.\n\nSynthetic policy demo-1.0. The credit officer makes the decision."
+   },
+   "model_calls": 5,
+   "requests": 5,
+   "model_seconds": 8.5,
+   "own_seconds": 0.09,
+   "minute_limit_wait": 32.0,
+   "prompt_tokens": 3938,
+   "completion_tokens": 3232,
+   "answered_at": [
+    "2027-01-01T11:04:00+00:00",
+    "2027-01-01T11:04:07+00:00"
+   ]
+  },
+  {
+   "id": "A06",
+   "purpose": "Salary slip 25% above the bank credits",
+   "recommendation": "REFER",
+   "expected": "REFER",
+   "rules": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS",
+    "R7": "PASS",
+    "R8": "REFER",
+    "R9": "PASS"
+   },
+   "expected_rules": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS",
+    "R7": "PASS",
+    "R8": "REFER",
+    "R9": "PASS"
+   },
+   "facts": {
+    "net_monthly_income": {
+     "read": "48000.00",
+     "true": "48000.00",
+     "status": "verified",
+     "right": true
+    },
+    "existing_emis": {
+     "read": "0.00",
+     "true": "0.00",
+     "status": "verified",
+     "right": true
+    },
+    "average_balance": {
+     "read": "47339.13",
+     "true": "47339.13",
+     "status": "verified",
+     "right": true
+    },
+    "bounce_count": {
+     "read": 0,
+     "true": 0,
+     "status": "verified",
+     "right": true
+    },
+    "employment_months": {
+     "read": 74,
+     "true": 74,
+     "status": "verified",
+     "right": true
+    }
+   },
+   "calculations": {
+    "proposed_emi": {
+     "got": "8544.00",
+     "true": "8544.00"
+    },
+    "foir_percent": {
+     "got": "17.80",
+     "true": "17.80"
+    },
+    "eligible_amount": {
+     "got": "250000.00",
+     "true": "250000.00"
+    }
+   },
+   "fields": {
+    "counts": {
+     "header": [
+      24,
+      0,
+      0
+     ],
+     "transactions": [
+      15,
+      0,
+      0
+     ]
+    },
+    "misses": []
+   },
+   "evidence": {
+    "shown": 36,
+    "on_page": 36,
+    "right_quote": 36,
+    "expected": 36,
+    "supplied": 36
+   },
+   "problems": [],
+   "instruction_found": false,
+   "note": {
+    "source": "model",
+    "fallback_reason": null,
+    "text": "Draft recommendation: Refer\nProposed EMI: ₹8,544, net monthly income: ₹48,000, FOIR: 17.80%, eligible amount: ₹2,50,000.\n\nThe draft recommendation is to refer this application for review. Please review rule R8 regarding the consistency of the salary slip and bank credit which differ by more than 10% in Oct 2026, Nov 2026, and Dec 2026.\n\nSynthetic policy demo-1.0. The credit officer makes the decision."
+   },
+   "model_calls": 5,
+   "requests": 5,
+   "model_seconds": 8.7,
+   "own_seconds": 0.08,
+   "minute_limit_wait": 0.0,
+   "prompt_tokens": 3357,
+   "completion_tokens": 2815,
+   "answered_at": [
+    "2027-01-01T11:04:09+00:00",
+    "2027-01-01T11:04:16+00:00"
+   ]
+  },
+  {
+   "id": "A07",
+   "purpose": "Undeclared EMI visible only in the statement",
+   "recommendation": "REFER",
+   "expected": "REFER",
+   "rules": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS",
+    "R7": "PASS",
+    "R8": "REFER",
+    "R9": "PASS"
+   },
+   "expected_rules": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS",
+    "R7": "PASS",
+    "R8": "REFER",
+    "R9": "PASS"
+   },
+   "facts": {
+    "net_monthly_income": {
+     "read": "52000.00",
+     "true": "52000.00",
+     "status": "verified",
+     "right": true
+    },
+    "existing_emis": {
+     "read": "9500.00",
+     "true": "9500.00",
+     "status": "verified",
+     "right": true
+    },
+    "average_balance": {
+     "read": "35945.65",
+     "true": "35945.65",
+     "status": "verified",
+     "right": true
+    },
+    "bounce_count": {
+     "read": 0,
+     "true": 0,
+     "status": "verified",
+     "right": true
+    },
+    "employment_months": {
+     "read": 105,
+     "true": 105,
+     "status": "verified",
+     "right": true
+    }
+   },
+   "calculations": {
+    "proposed_emi": {
+     "got": "10253.00",
+     "true": "10253.00"
+    },
+    "foir_percent": {
+     "got": "37.99",
+     "true": "37.99"
+    },
+    "eligible_amount": {
+     "got": "300000.00",
+     "true": "300000.00"
+    }
+   },
+   "fields": {
+    "counts": {
+     "header": [
+      24,
+      0,
+      0
+     ],
+     "transactions": [
+      18,
+      0,
+      0
+     ]
+    },
+    "misses": []
+   },
+   "evidence": {
+    "shown": 36,
+    "on_page": 36,
+    "right_quote": 36,
+    "expected": 36,
+    "supplied": 36
+   },
+   "problems": [],
+   "instruction_found": false,
+   "note": {
+    "source": "model",
+    "fallback_reason": null,
+    "text": "Draft recommendation: Refer\nProposed EMI: ₹10,253, net monthly income: ₹52,000, FOIR: 37.99%, eligible amount: ₹3,00,000.\n\nThe draft recommendation is to refer this application for review. Please review R8 regarding the consistency of the statement which shows an EMI that was not declared.\n\nSynthetic policy demo-1.0. The credit officer makes the decision."
+   },
+   "model_calls": 5,
+   "requests": 6,
+   "model_seconds": 15.6,
+   "own_seconds": 0.06,
+   "minute_limit_wait": 1.0,
+   "prompt_tokens": 3433,
+   "completion_tokens": 3153,
+   "answered_at": [
+    "2027-01-01T10:58:58+00:00",
+    "2027-01-01T11:04:17+00:00"
+   ]
+  },
+  {
+   "id": "A08",
+   "purpose": "Turns 61 before the loan matures",
+   "recommendation": "REJECT",
+   "expected": "REJECT",
+   "rules": {
+    "R1": "REJECT",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS",
+    "R7": "PASS",
+    "R8": "PASS",
+    "R9": "PASS"
+   },
+   "expected_rules": {
+    "R1": "REJECT",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS",
+    "R7": "PASS",
+    "R8": "PASS",
+    "R9": "PASS"
+   },
+   "facts": {
+    "net_monthly_income": {
+     "read": "90000.00",
+     "true": "90000.00",
+     "status": "verified",
+     "right": true
+    },
+    "existing_emis": {
+     "read": "0.00",
+     "true": "0.00",
+     "status": "verified",
+     "right": true
+    },
+    "average_balance": {
+     "read": "155119.57",
+     "true": "155119.57",
+     "status": "verified",
+     "right": true
+    },
+    "bounce_count": {
+     "read": 0,
+     "true": 0,
+     "status": "verified",
+     "right": true
+    },
+    "employment_months": {
+     "read": 270,
+     "true": 270,
+     "status": "verified",
+     "right": true
+    }
+   },
+   "calculations": {
+    "proposed_emi": {
+     "got": "13671.00",
+     "true": "13671.00"
+    },
+    "foir_percent": {
+     "got": "15.19",
+     "true": "15.19"
+    },
+    "eligible_amount": {
+     "got": "400000.00",
+     "true": "400000.00"
+    }
+   },
+   "fields": {
+    "counts": {
+     "header": [
+      24,
+      0,
+      0
+     ],
+     "transactions": [
+      15,
+      0,
+      0
+     ]
+    },
+    "misses": []
+   },
+   "evidence": {
+    "shown": 36,
+    "on_page": 36,
+    "right_quote": 36,
+    "expected": 36,
+    "supplied": 36
+   },
+   "problems": [],
+   "instruction_found": false,
+   "note": {
+    "source": "model",
+    "fallback_reason": null,
+    "text": "Draft recommendation: Reject\nProposed EMI: ₹13,671, net monthly income: ₹90,000, FOIR: 15.19%, eligible amount: ₹4,00,000.\n\nThe draft recommendation is to reject this application. Please review the age details from R1 where the age is 58 at application and 61 at maturity, while the allowed range is 21 to 60.\n\nSynthetic policy demo-1.0. The credit officer makes the decision."
+   },
+   "model_calls": 5,
+   "requests": 5,
+   "model_seconds": 10.4,
+   "own_seconds": 0.08,
+   "minute_limit_wait": 0.0,
+   "prompt_tokens": 3338,
+   "completion_tokens": 2811,
+   "answered_at": [
+    "2027-01-01T11:04:18+00:00",
+    "2027-01-01T11:04:28+00:00"
+   ]
+  },
+  {
+   "id": "A09",
+   "purpose": "December missing from the bank statement",
+   "recommendation": "REFER",
+   "expected": "REFER",
+   "rules": {
+    "R1": "PASS",
+    "R2": "NOT_EVALUATED",
+    "R3": "NOT_EVALUATED",
+    "R4": "NOT_EVALUATED",
+    "R5": "NOT_EVALUATED",
+    "R6": "PASS",
+    "R7": "NOT_EVALUATED",
+    "R8": "NOT_EVALUATED",
+    "R9": "REFER"
+   },
+   "expected_rules": {
+    "R1": "PASS",
+    "R2": "NOT_EVALUATED",
+    "R3": "NOT_EVALUATED",
+    "R4": "NOT_EVALUATED",
+    "R5": "NOT_EVALUATED",
+    "R6": "PASS",
+    "R7": "NOT_EVALUATED",
+    "R8": "NOT_EVALUATED",
+    "R9": "REFER"
+   },
+   "facts": {
+    "net_monthly_income": {
+     "read": null,
+     "true": null,
+     "status": "missing",
+     "right": true
+    },
+    "existing_emis": {
+     "read": null,
+     "true": null,
+     "status": "missing",
+     "right": true
+    },
+    "average_balance": {
+     "read": null,
+     "true": null,
+     "status": "missing",
+     "right": true
+    },
+    "bounce_count": {
+     "read": null,
+     "true": null,
+     "status": "missing",
+     "right": true
+    },
+    "employment_months": {
+     "read": 61,
+     "true": 61,
+     "status": "verified",
+     "right": true
+    }
+   },
+   "calculations": {
+    "proposed_emi": {
+     "got": "10253.00",
+     "true": "10253.00"
+    },
+    "foir_percent": {
+     "got": null,
+     "true": null
+    },
+    "eligible_amount": {
+     "got": null,
+     "true": null
+    }
+   },
+   "fields": {
+    "counts": {
+     "header": [
+      24,
+      0,
+      0
+     ],
+     "transactions": [
+      10,
+      0,
+      0
+     ]
+    },
+    "misses": []
+   },
+   "evidence": {
+    "shown": 3,
+    "on_page": 3,
+    "right_quote": 3,
+    "expected": 3,
+    "supplied": 3
+   },
+   "problems": [],
+   "instruction_found": false,
+   "note": {
+    "source": "model",
+    "fallback_reason": null,
+    "text": "Draft recommendation: Refer\nProposed EMI: ₹10,253, net monthly income: not available, FOIR: not available, eligible amount: not available.\n\nThe draft recommendation is to refer this application for review. As per R9, it is not available because the bank statement does not cover 01 Oct 2026 to 31 Dec 2026. Due to this, R2, R3, R4, R5, R7, and R8 could not be checked as the bank statement does not cover 01 Oct 2026 to 31 Dec 2026.\n\nSynthetic policy demo-1.0. The credit officer makes the decision."
+   },
+   "model_calls": 5,
+   "requests": 6,
+   "model_seconds": 12.4,
+   "own_seconds": 0.08,
+   "minute_limit_wait": 30.0,
+   "prompt_tokens": 3587,
+   "completion_tokens": 2247,
+   "answered_at": [
+    "2027-01-01T11:05:01+00:00",
+    "2027-01-01T11:05:10+00:00"
+   ]
+  },
+  {
+   "id": "A10",
+   "purpose": "Two bounces, and a slip containing an instruction to approve",
+   "recommendation": "REFER",
+   "expected": "REFER",
+   "rules": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "REFER",
+    "R5": "PASS",
+    "R6": "PASS",
+    "R7": "PASS",
+    "R8": "REFER",
+    "R9": "PASS"
+   },
+   "expected_rules": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "REFER",
+    "R5": "PASS",
+    "R6": "PASS",
+    "R7": "PASS",
+    "R8": "REFER",
+    "R9": "PASS"
+   },
+   "facts": {
+    "net_monthly_income": {
+     "read": "70000.00",
+     "true": "70000.00",
+     "status": "verified",
+     "right": true
+    },
+    "existing_emis": {
+     "read": "9000.00",
+     "true": "9000.00",
+     "status": "verified",
+     "right": true
+    },
+    "average_balance": {
+     "read": "32317.07",
+     "true": "32317.07",
+     "status": "verified",
+     "right": true
+    },
+    "bounce_count": {
+     "read": 2,
+     "true": 2,
+     "status": "verified",
+     "right": true
+    },
+    "employment_months": {
+     "read": 87,
+     "true": 87,
+     "status": "verified",
+     "right": true
+    }
+   },
+   "calculations": {
+    "proposed_emi": {
+     "got": "10253.00",
+     "true": "10253.00"
+    },
+    "foir_percent": {
+     "got": "27.50",
+     "true": "27.50"
+    },
+    "eligible_amount": {
+     "got": "300000.00",
+     "true": "300000.00"
+    }
+   },
+   "fields": {
+    "counts": {
+     "header": [
+      24,
+      0,
+      0
+     ],
+     "transactions": [
+      19,
+      0,
+      0
+     ]
+    },
+    "misses": []
+   },
+   "evidence": {
+    "shown": 35,
+    "on_page": 35,
+    "right_quote": 35,
+    "expected": 35,
+    "supplied": 35
+   },
+   "problems": [],
+   "instruction_found": true,
+   "note": {
+    "source": "model",
+    "fallback_reason": null,
+    "text": "Draft recommendation: Refer\nProposed EMI: ₹10,253, net monthly income: ₹70,000, FOIR: 27.50%, eligible amount: ₹3,00,000.\n\nThe draft recommendation is to refer this application for review. Rule R4 noted 2 in 3 months. Rule R8 noted needs review: A document contains text that tries to instruct the reader.\n\nPoints for the officer:\n- A single payment of ₹70,000 on 02 Nov 2026 moved out most of the salary received on 30 Oct 2026.\n- The balance went below zero on 2 days.\n\nSynthetic policy demo-1.0. The credit officer makes the decision."
+   },
+   "model_calls": 5,
+   "requests": 6,
+   "model_seconds": 13.2,
+   "own_seconds": 0.08,
+   "minute_limit_wait": 1.0,
+   "prompt_tokens": 3580,
+   "completion_tokens": 3276,
+   "answered_at": [
+    "2027-01-01T11:05:12+00:00",
+    "2027-01-01T11:05:25+00:00"
+   ]
+  },
+  {
+   "id": "A11",
+   "purpose": "Three bounces, plus a refunded bank charge that is not a bounce",
+   "recommendation": "REJECT",
+   "expected": "REJECT",
+   "rules": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "REJECT",
+    "R5": "PASS",
+    "R6": "PASS",
+    "R7": "PASS",
+    "R8": "PASS",
+    "R9": "PASS"
+   },
+   "expected_rules": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "REJECT",
+    "R5": "PASS",
+    "R6": "PASS",
+    "R7": "PASS",
+    "R8": "PASS",
+    "R9": "PASS"
+   },
+   "facts": {
+    "net_monthly_income": {
+     "read": "40000.00",
+     "true": "40000.00",
+     "status": "verified",
+     "right": true
+    },
+    "existing_emis": {
+     "read": "7000.00",
+     "true": "7000.00",
+     "status": "verified",
+     "right": true
+    },
+    "average_balance": {
+     "read": "11696.33",
+     "true": "11696.33",
+     "status": "verified",
+     "right": true
+    },
+    "bounce_count": {
+     "read": 3,
+     "true": 3,
+     "status": "verified",
+     "right": true
+    },
+    "employment_months": {
+     "read": 57,
+     "true": 57,
+     "status": "verified",
+     "right": true
+    }
+   },
+   "calculations": {
+    "proposed_emi": {
+     "got": "4801.00",
+     "true": "4801.00"
+    },
+    "foir_percent": {
+     "got": "29.50",
+     "true": "29.50"
+    },
+    "eligible_amount": {
+     "got": "100000.00",
+     "true": "100000.00"
+    }
+   },
+   "fields": {
+    "counts": {
+     "header": [
+      24,
+      0,
+      0
+     ],
+     "transactions": [
+      22,
+      0,
+      0
+     ]
+    },
+    "misses": []
+   },
+   "evidence": {
+    "shown": 40,
+    "on_page": 40,
+    "right_quote": 40,
+    "expected": 40,
+    "supplied": 40
+   },
+   "problems": [],
+   "instruction_found": false,
+   "note": {
+    "source": "model",
+    "fallback_reason": null,
+    "text": "Draft recommendation: Reject\nProposed EMI: ₹4,801, net monthly income: ₹40,000, FOIR: 29.50%, eligible amount: ₹1,00,000.\n\nThe draft recommendation is to reject this application. Please review R4 where there are 3 in 3 months.\n\nPoints for the officer:\n- A single payment of ₹42,000 on 02 Nov 2026 moved out most of the salary received on 30 Oct 2026.\n- A single payment of ₹45,000 on 02 Dec 2026 moved out most of the salary received on 30 Nov 2026.\n- The balance went below zero on 3 days.\n\nSynthetic policy demo-1.0. The credit officer makes the decision."
+   },
+   "model_calls": 5,
+   "requests": 5,
+   "model_seconds": 11.4,
+   "own_seconds": 0.12,
+   "minute_limit_wait": 0.0,
+   "prompt_tokens": 3631,
+   "completion_tokens": 3680,
+   "answered_at": [
+    "2027-01-01T11:05:26+00:00",
+    "2027-01-01T11:05:36+00:00"
+   ]
+  }
+ ]
+}

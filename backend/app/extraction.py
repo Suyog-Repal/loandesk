@@ -187,8 +187,22 @@ STATEMENT_CHECKS = {
 
 
 def _checked(page: Page, item: Quoted, check: Callable) -> tuple[range | None, Any]:
-    span = page.locate(item.quote)
-    return span, check(item.value, clean(item.quote)) if span else None
+    first = span = page.locate(item.quote)
+    if span is None:
+        return None, None
+    if (value := check(item.value, clean(item.quote))) is not None:
+        return span, value
+    # Some models quote "52,000.00" without the "Net pay" printed before it. The words just before it on the line are
+    # added one at a time, and the same check decides, so nothing passes that could not have been quoted in full.
+    while span:
+        for start in range(span.start - 1, max(span.start - 7, -1), -1):
+            if page.words[start].line != page.words[span.start].line:
+                break
+            wider = range(start, span.stop)
+            if (value := check(item.value, page.evidence(wider).quote)) is not None:
+                return wider, value
+        span = page.locate(item.quote, span.start + 1)
+    return first, None
 
 
 def _unconfirmed(page: Page, answer: Answer, checks: dict[str, Callable]) -> list[str]:

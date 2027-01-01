@@ -101,7 +101,7 @@ export interface Applicant {
 export interface ApplicationDetail {
   application: Applicant & { id: string; status: Status; created_at: string }
   documents: DocumentItem[]
-  run: { id: string; status: string; step: 'reading_documents' | 'drafting_note' | null; attempt: number; error_message: string | null; created_at: string } | null
+  run: { id: string; status: string; step: 'reading_documents' | 'drafting_note' | null; backup_model: string | null; attempt: number; error_message: string | null; created_at: string } | null
   facts: Fact[]
   assessment: Assessment | null
   officer_note: { text: string; is_current: boolean } | null

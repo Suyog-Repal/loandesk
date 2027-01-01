@@ -7,6 +7,8 @@ Every person, employer, bank and lender is invented. Every page of the PDFs says
 | `data/development/applicants.json` | 11 cases used while building |
 | `data/development/pdfs/` | Three salary slips and one bank statement for each development case, built by `data/generate_pdfs.py` |
 | `data/holdout/applicants.json` | 7 cases kept back for the final evaluation |
+| `data/holdout/pdfs/` | The same four documents for each hold-out case, in layout B |
+| `data/results/` | Scores of live runs, described in [EVALUATION.md](EVALUATION.md) |
 | `expected.json` in each folder | True facts, calculations, all nine rule results and the outcome |
 
 The application date is 4 January 2027 for every case, so results do not change with the day the tests run. Each applicant has an application form, three salary slips and one bank statement. Rules and formulas are in [LENDING_POLICY.md](LENDING_POLICY.md).
@@ -31,7 +33,7 @@ A09 also leaves R2 to R5, R7 and R8 as `NOT_EVALUATED`.
 
 ## Hold-out cases
 
-These use layout B: different column order, headings and wording. Their PDFs are not built yet.
+These use layout B: different column order, headings, labels and date styles. Build them with `data/generate_pdfs.py holdout`.
 
 | Case | What it tests | Outcome |
 | --- | --- | --- |
@@ -47,7 +49,7 @@ H06 also leaves R3 to R5 as `NOT_EVALUATED`, because rows may be missing.
 
 **Hold-out rules**
 
-- Do not run them, put them in prompts, or tune against them before the final evaluation.
+- Do not put them in prompts or tune against them. They were first run on 1 January 2027, on gpt-oss-20b and then gemini-3.5-flash-lite.
 - Run once on the frozen version and publish the result, whatever it is.
 - If a failure leads to a fix, report the first score and the later score separately.
 - They are not shown as samples in the app.
@@ -60,7 +62,7 @@ The 18 outcomes are 4 approve, 10 refer and 4 reject. Every rule has a case wher
 
 ## How the expected answers were set
 
-Outcomes and failing rules were chosen by hand. A throwaway script, not part of the app, then calculated each case with exact fractions and stopped if any of the nine rules differed. It also confirmed that no balance goes negative and that every bounce happens when funds are short. No model has been run on any case.
+Outcomes and failing rules were chosen by hand. A throwaway script, not part of the app, then calculated each case with exact fractions and stopped if any of the nine rules differed. It also confirmed that no balance goes negative and that every bounce happens when funds are short. No model had been run on any case when the answers were fixed.
 
 `expected.json` changes only to correct a mistake in the data itself, with the reason in the commit message. It is never changed to match the app.
 

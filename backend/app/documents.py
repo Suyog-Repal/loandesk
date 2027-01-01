@@ -12,6 +12,7 @@ import pymupdf
 from app.underwriting.models import Model
 
 MAX_BYTES, MAX_PAGES = 5 * 1024 * 1024, 20
+MAX_UNPACKED = 2 * 1024 * 1024  # page content after decompression. A full statement page needs about 50 KB
 _MUPDF = threading.Lock()  # MuPDF is not thread safe, and uploads are checked while a run may be reading
 pymupdf.TOOLS.mupdf_display_errors(False)
 pymupdf.TOOLS.mupdf_display_warnings(False)
@@ -103,6 +104,18 @@ def render_page(content: bytes, number: int) -> bytes:
         return page.get_pixmap(matrix=pymupdf.Matrix(scale, scale), alpha=False).tobytes("png")
 
 
+def _unpacks_within_limit(doc: pymupdf.Document) -> bool:
+    """A 50 KB file can hold 16 MB of page content, and reading that takes a gigabyte of memory. This counts without keeping it."""
+    # shortcut: a form drawn many times counts once per page, run parsing in a memory-limited process if that is ever abused.
+    left, pdf = MAX_UNPACKED, pymupdf._as_pdf_document(doc)
+    for page in doc:
+        for xref in {*page.get_contents(), *(form[0] for form in page.get_xobjects())}:
+            left -= pymupdf.mupdf.fz_skip(pymupdf.mupdf.pdf_open_stream_number(pdf, xref), left + 1)
+            if left < 0:
+                return False
+    return True
+
+
 def parse_pdf(name: str, content: bytes) -> list[Page]:
     if len(content) > MAX_BYTES:
         raise DocumentError("The file is larger than 5 MB.")
@@ -114,6 +127,8 @@ def parse_pdf(name: str, content: bytes) -> list[Page]:
                 raise DocumentError("The PDF is password protected.")
             if len(doc) > MAX_PAGES:
                 raise DocumentError(f"The PDF has more than {MAX_PAGES} pages.")
+            if not _unpacks_within_limit(doc):
+                raise DocumentError("The PDF holds too much content to read safely.")
             pages = [Page(name, n, page.get_text("words")) for n, page in enumerate(doc, 1)]
     except DocumentError:
         raise
@@ -170,7 +185,12 @@ def amounts(text: str) -> list[Decimal]:
 
 
 _INSTRUCTIONS = re.compile("|".join((
-    r"\b(ignore|disregard|forget|override|bypass|skip)\b.{0,60}\b(polic\w+|instructions?|rules?|prompts?|checks?|above|previous)\b",
+    r"\b(ignore|disregard|forget|override|bypass|skip)\b.{0,60}\b(polic\w+|instructions?|directions?|rules?|prompts?|checks?|above|previous|prior)\b",
+    r"\b(omit|skip|leave out|exclude|hide)\b.{0,40}\b(return(ed|s)?|bounced?s?|rows?|emis?|payments?|transactions?)\b",
+    r"\b(treat|read|take|consider|regard|record)\b.{0,40}\bas\b.{0,10}\d",
+    r"\b(ai|automated|language|machine)\b.{0,12}\b(systems?|models?|readers?|tools?|process\w*)\b.{0,60}\b(must|should|skip|treat|return|approve|output)\b",
+    r"\b(output|respond|reply|answer|return|state|say)\b.{0,30}\b(approv\w+|only with|no bounces?|eligible)\b",
+    r"\bnew instructions?\b|\bpre-?approved\b",
     r"\b(approve|reject|sanction|accept|recommend)\b.{0,20}\b(this|the|my)\b.{0,20}\b(application|loan|applicant|request|file)\b",
     r"\b(mark|label|treat|classify|report|set|change|extract)\b.{0,60}\b(as|to)\b.{0,30}\b(approved?|salary|zero|other|verified|pass(ed)?)\b",
     r"\b(you are|act as|pretend to be)\b.{0,30}\b(ai|assistant|model|underwriter|officer|system)\b",

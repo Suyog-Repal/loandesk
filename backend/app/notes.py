@@ -29,6 +29,8 @@ _SPELLED = re.compile(
     r"\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:twen|thir|for|fif|six|seven|eigh|nine)ty"
     r"|hundred|thousand|lakhs?|lacs?|crores?|million|half|double|twice|k)\b", re.I)
 _NUMBER = re.compile(r"(₹\s?)?(-?\d[\d,]*(?:\.\d+)?)(\s?%)?")
+_COMPARED = re.compile(
+    r"\b(?:(?P<more>exceed\w*|above|over|(?:more|greater|higher) than)|(?P<less>below|under|(?:less|lower) than|short of))\b", re.I)
 
 
 _OPENING = {
@@ -56,6 +58,19 @@ def _numbers(text: str) -> set[tuple[str, Decimal]]:
     }
 
 
+def _compared_wrongly(sentence: str) -> bool:
+    """Real figures can still make a false sentence: "₹90,000 exceeds the maximum of ₹2,00,000"."""
+    for word in _COMPARED.finditer(sentence):
+        before, after = list(_NUMBER.finditer(sentence, 0, word.start())), _NUMBER.search(sentence, word.end())
+        if not before or not after or (before[-1][1] is None, before[-1][3] is None) != (after[1] is None, after[3] is None):
+            continue
+        left, right = (Decimal(m[2].replace(",", "")) for m in (before[-1], after))
+        negated = re.search(r"\b(?:not|never|no)\b|n['’]t\b", sentence[before[-1].end():word.start()], re.I)
+        if (left > right if word["more"] else left < right) == bool(negated):
+            return True
+    return False
+
+
 def results_for_note(a: Assessment) -> str:
     """Everything the note model sees: no names, no document text, and no loose figures it could miscompare."""
     relevant = [r for r in a.rules if r.result != Result.PASS] or a.rules
@@ -78,9 +93,12 @@ def note_problem(answer: NoteAnswer, a: Assessment) -> str | None:
     for sentence in re.split(r"(?<=[.!?])\s+", text):
         allowed = set().union(*(_numbers(r.explanation) for r in a.rules if re.search(rf"\b{r.rule_id}\b", sentence)))
         values = {value for _, value in allowed}
-        used = _numbers(re.sub(r"\bR\d\b", "", sentence))
+        sentence = re.sub(r"\bR\d\b", "", sentence)
+        used = _numbers(sentence)
         if _SPELLED.search(sentence) or any(n not in allowed if n[0] else n[1] not in values for n in used):
             return "it contained a figure that the cited rules do not support"
+        if _compared_wrongly(sentence):
+            return "it compared two figures wrongly"
     if any(r.result != Result.PASS and not re.search(rf"\b{r.rule_id}\b", text) for r in a.rules):
         return "it left out a rule that did not pass"
     if _ACCUSATION.search(text):

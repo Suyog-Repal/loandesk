@@ -1,6 +1,6 @@
 # LoanDesk architecture
 
-Status: the calculations, policy rules, PDF reading, extraction with Groq and note drafting are implemented and tested, along with the project scaffolds. The database, anonymous workspaces, background processing and REST API are implemented and tested. The interface is implemented, from the dashboard to the final decision. The API runs on Render, with the web app configured for Vercel. Gemini, accounts and Docker Compose are planned.
+Status: the calculations, policy rules, PDF reading, extraction with Groq or Gemini and note drafting are implemented and tested, along with the project scaffolds. The database, anonymous workspaces, background processing and REST API are implemented and tested. The interface is implemented, from the dashboard to the final decision. The API runs on Render, with the web app configured for Vercel. Gemini, accounts and Docker Compose are planned.
 
 ## Overview
 
@@ -21,7 +21,7 @@ One frontend, one API and one database. There is no queue service, vector store 
 | Postgres, SQLAlchemy, Alembic | Decisions and history need transactions |
 | PDFs stored in Postgres | Render's free disk is temporary. Suits a demo, not real volume |
 | PyMuPDF | Gives text and positions for highlighting evidence. Its AGPL licence needs review before commercial use |
-| Groq, then Gemini | Free tiers, behind one interface |
+| Groq, with Gemini as fallback | Free tiers, behind one interface |
 
 ## Processing
 
@@ -36,15 +36,15 @@ One frontend, one API and one database. There is no queue service, vector store 
 
 **The model never calculates or decides.** It does not see policy limits during extraction, so it cannot steer a value towards a pass. Rules and formulas are in [LENDING_POLICY.md](LENDING_POLICY.md).
 
-**Evidence.** A quote is matched to its page after normalising spaces. The value is parsed from the quote by code and must equal the extracted value. A failed match makes the fact unverified. This proves the text exists, not that the label is right, so the officer still reviews.
+**Evidence.** A quote is matched to its page after normalising spaces. The value is parsed from the quote by code and must equal the extracted value. If a model quotes a figure without its label, code adds the words just before it on the line and repeats the same check. A failed match makes the fact unverified. This proves the text exists, not that the label is right, so the officer still reviews.
 
 **Row checks.** The model sees one page at a time. Code then looks for lines with a date and two amounts that no extracted row covers, because a payment and its return cancel out and the running balance alone would not show that both were skipped. Debit or credit is taken from the change in the printed balance when that settles it. It also compares each label with the row's wording: a credit that says "return" or "insufficient" must be a bounce, and a debit that says "EMI" or "loan" must be an EMI. If a row is unconfirmed, skipped or doubtful, every figure from the statement becomes unavailable.
 
 **Transaction patterns.** Code lists points for the officer: salary moved out within three days, a large credit that is not salary, identical transactions, a balance below zero, and a salary credit that names neither salary nor the employer. They are not policy rules and do not change the recommendation.
 
-**Note check.** The model sees only the rule findings. Each figure it uses must come from a rule cited in the same sentence, with the same ₹ or % sign. The note must state the same recommendation and no other, name each rule that did not pass, and not suggest wrongdoing. Code writes the outcome and the key figures. If not, a template note is used and labelled as such.
+**Note check.** The model sees only the rule findings. Each figure it uses must come from a rule cited in the same sentence, with the same ₹ or % sign. Two figures compared in a sentence must really stand in that order. The note must state the same recommendation and no other, name each rule that did not pass, and not suggest wrongdoing. Code writes the outcome and the key figures. If not, a template note is used and labelled as such.
 
-**Untrusted documents.** Text is sent as delimited data with no tools available to the model. Instruction-like text is detected by pattern and triggers R8. Detection can miss things. The main protection is that code, not the model, applies the policy.
+**Untrusted documents.** Text is sent as delimited data with no tools available to the model. Instruction-like text is detected by pattern and triggers R8. Detection misses most unfamiliar wording, as [EVALUATION.md](EVALUATION.md) shows. The main protection is that code, not the model, applies the policy.
 
 ## Provider interface
 
@@ -52,11 +52,22 @@ One frontend, one API and one database. There is no queue service, vector store 
 class LLMProvider(Protocol):
     name: str
     model: str
+    last: Call | None  # who gave the latest answer, seconds and tokens
 
     def complete[T: BaseModel](self, system: str, content: str, schema: type[T]) -> T: ...
 ```
 
-An environment variable selects the provider. Only Groq is implemented; choosing Gemini gives a clear error. Output is validated with Pydantic. A call has a timeout, up to two retries for temporary errors, up to five short waits for a rate limit, and one retry for invalid output. If the page does not bear out an answer, the page is read once more and the same checks apply. Switching provider is a configuration change, not automatic, so each result can be traced to one model. Provider, model and prompt version are saved with the results.
+Output from every provider is validated with the same Pydantic schema and the same checks. An invalid answer is asked for once more. If the page does not bear out an answer, the page is read once more and the same checks apply.
+
+**Fallback.** `LLM_PROVIDER` is asked first. `LLM_FALLBACK` takes over when the first one is out of quota, answers HTTP 429 or 5xx, times out or refuses the key.
+
+- With a fallback, each provider gets 30 seconds and one retry with a growing wait, and a limit is waited for only if it ends within 5 seconds. Without one there are more retries and longer waits.
+- A provider that failed rests for as long as it asks, or for a minute, so the next call does not wait for it again. Then it is asked first again. This is kept in memory.
+- If both are resting and one is back within 70 seconds, the run waits for it once. Otherwise it fails with the cause for each provider.
+- A bad answer never causes a switch. Trying models until one passes the checks would weaken them.
+- Finished answers are kept whichever model gave them, so a switch or a retry repeats nothing.
+
+Each call is saved with the run: stage, provider, model, seconds, tokens and the reason for a switch. The API returns them as `model_calls`, the history names the models, and the page says when a backup is standing in. The time is that of the provider that answered, without the failed attempt before it.
 
 ## Retry-safe background processing
 
@@ -102,9 +113,9 @@ Vercel proxies `/api`, so the cookie is first-party. Child tables carry `workspa
 
 ## Public access protection
 
-- PDF only, checked by content as well as name. Up to 5 MB and 20 pages each, and 8 files per application.
+- PDF only, checked by content as well as name. Up to 5 MB and 20 pages each, and 8 files per application. Page content may unpack to at most 2 MB, so a small file cannot use up the server's memory.
 - Up to 25 applications per workspace.
-- Processing limits per workspace, per IP address and per day overall. Counts are kept in Postgres so restarts do not reset them.
+- Processing limits per workspace, per IP address and per day overall. Counts are kept in Postgres so restarts do not reset them. The overall limit is 60 files, more than Groq alone could serve, so that it does not stop the fallback. Trying again after both providers failed does not count towards it, but does count for the workspace and address.
 - Encrypted, damaged or image-only PDFs get a clear message.
 - Logs contain IDs, steps and timings. They never contain document text, names or model prompts.
 - Free model tiers may use submitted text to improve their services, which is another reason for synthetic data only.
@@ -209,10 +220,10 @@ backend/app/underwriting/   calculations, facts, policy, patterns, models (no we
 backend/app/                main, api, schemas, workspace, errors; processing, review; tables, db; documents (PDF), llm, extraction, notes, pipeline
 backend/policy/demo-1.0.json
 backend/migrations/         Alembic
-backend/evaluate.py         development cases through the real model
+backend/evaluate.py         development and hold-out cases through the real model
 backend/tests/
 frontend/src/  pages, components, components/ui, lib
-data/          generate_pdfs.py, development, holdout
+data/          generate_pdfs.py, development, holdout, results
 docs/
 render.yaml, frontend/vercel.json   deployment
 ```

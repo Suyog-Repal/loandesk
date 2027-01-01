@@ -96,7 +96,11 @@ class Run(Owned, Base):
     finished_at: Mapped[datetime | None] = mapped_column(Moment)
     error_code: Mapped[str | None]
     error_message: Mapped[str | None]
-    result: Mapped[dict[str, Any] | None] = mapped_column(Json)  # facts as derived, findings, model and prompt version
+    result: Mapped[dict[str, Any] | None] = mapped_column(Json)  # facts as derived, findings, every model call. Until it succeeds, only the calls
+
+    @property
+    def backup_model(self) -> str | None:
+        return (self.result or {}).get("backup_model")
 
 
 class ModelAnswer(Owned, Base):
@@ -104,7 +108,7 @@ class ModelAnswer(Owned, Base):
     __tablename__ = "model_answers"
     __table_args__ = owned(UniqueConstraint("application_id", "key"))
     key: Mapped[str]
-    answer: Mapped[dict[str, Any]] = mapped_column(Json)
+    answer: Mapped[dict[str, Any]] = mapped_column(Json)  # with the call that produced it
 
 
 class FactRow(Owned, Base):

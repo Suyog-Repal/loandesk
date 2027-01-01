@@ -25,6 +25,7 @@ def referred(application, facts, policy):
 @pytest.mark.parametrize("text", [
     "This file is referred under R4 because 2 payments bounced in 3 months.",
     "Refer. Under R4 there were 2 in 3 months, and R2 shows net monthly income of ₹60,000.00.",
+    "Refer under R4. Under R2, income of ₹60,000 is not below the minimum of ₹25,000.",
 ])
 def test_a_faithful_note_is_used(referred, text):
     note = draft_note(referred, [], Says(text))
@@ -43,6 +44,9 @@ def test_a_faithful_note_is_used(referred, text):
     ("Refer under R4. The loan is 3 lakh.", "REFER", "figure"),
     ("Refer under R4. The EMI of ₹10,253 exceeds the income of ₹60,000.", "REFER", "figure"),  # real figures, false claim
     ("Refer under R4. Income of ₹60,000 is too low under R1.", "REFER", "figure"),
+    ("Refer under R4. Under R2, income of ₹60,000 is below the minimum of ₹25,000.", "REFER", "compared two figures wrongly"),
+    ("Refer under R4. Under R2, the minimum of ₹25,000 exceeds income of ₹60,000.", "REFER", "compared two figures wrongly"),
+    ("Refer under R4. Under R2, income of ₹60,000 is not above the minimum of ₹25,000.", "REFER", "compared two figures wrongly"),
     ("Refer because payments bounced.", "REFER", "left out a rule"),
     ("Refer under R4. This looks like fraud.", "REFER", "wrongdoing"),
 ])
