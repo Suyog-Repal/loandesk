@@ -1,6 +1,6 @@
 # LoanDesk architecture
 
-Status: the calculations, policy rules, PDF reading, extraction with Groq and note drafting are implemented and tested, along with the project scaffolds. The database, anonymous workspaces, background processing and REST API are implemented and tested. The interface is implemented, from the dashboard to the final decision. Configuration for Render and Vercel is ready but not yet deployed. Gemini, accounts, a landing page and Docker Compose are planned.
+Status: the calculations, policy rules, PDF reading, extraction with Groq and note drafting are implemented and tested, along with the project scaffolds. The database, anonymous workspaces, background processing and REST API are implemented and tested. The interface is implemented, from the dashboard to the final decision. The API runs on Render, with the web app configured for Vercel. Gemini, accounts and Docker Compose are planned.
 
 ## Overview
 
@@ -80,7 +80,7 @@ The open page polls for status, which also triggers recovery. If nobody has the 
 
 ## Anonymous workspaces
 
-There are no accounts in this phase. The dashboard opens directly.
+There are no accounts in this phase. **Try Demo** on the landing page opens the dashboard directly.
 
 1. On load, the app calls `POST /api/session`. If there is no valid cookie, the API creates a workspace and sets one.
 2. The cookie holds a random 256-bit token and is `HttpOnly`, `Secure` and `SameSite=Lax`. Only its hash is stored.
@@ -164,7 +164,8 @@ All routes are under `/api`. Errors use one shape: `{"error": {"code", "message"
 
 | Page | Contents |
 | --- | --- |
-| `/` | Dashboard: counts by stage, recent applications and activity, underwriting figures, sample applicants |
+| `/` | Public landing page. It makes no API request, so a visitor gets a workspace only on opening the app |
+| `/dashboard` | Dashboard: counts by stage, recent applications and activity, underwriting figures, sample applicants |
 | `/applications` | The whole queue, with search, status filter, sorting and deletion. The view is kept in the address |
 | `/applications/new` | Applicant details, then documents |
 | `/applications/:id` | Workspace with six sections: documents, extracted facts beside their source page, financial assessment, policy checks, decision note and audit history. The decision note section also holds the editor and the final decision |

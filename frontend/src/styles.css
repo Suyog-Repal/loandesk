@@ -37,10 +37,20 @@ button:enabled, summary, select, label:has(input:enabled) { cursor: pointer; }
 dialog::backdrop { background: rgb(40 31 37 / .45); animation: fade .16s ease-out; }
 dialog[open] { animation: appear .16s ease-out; }
 dialog.drawer[open] { animation-name: slide; }
-/* Motion answers something the officer did, is short, and only moves opacity and transforms. */
+/* Inside the app, motion answers something the officer did, is short, and only moves opacity and transforms. */
 .fade { animation: fade .18s ease-out; }
 .appear { animation: appear .2s ease-out; }
 .grow { transform-origin: left; animation: grow .45s cubic-bezier(.2, .7, .2, 1); }
+/* Landing page only: things arrive one after another. Backwards, so that hover can still move a card afterwards. */
+.enter > *, .reveal[data-shown] > * { animation: rise .55s cubic-bezier(.2, .7, .2, 1) backwards; }
+.reveal[data-waiting] > * { opacity: 0; }
+:is(.enter, .reveal) > :nth-child(2) { animation-delay: .08s; }
+:is(.enter, .reveal) > :nth-child(3) { animation-delay: .16s; }
+:is(.enter, .reveal) > :nth-child(4) { animation-delay: .24s; }
+:is(.enter, .reveal) > :nth-child(n + 5) { animation-delay: .32s; }
+@media print { .reveal[data-waiting] > * { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) { html:has(.landing) { scroll-behavior: smooth; } }
+@keyframes rise { from { opacity: 0; transform: translateY(16px); } }
 @keyframes fade { from { opacity: 0; } }
 @keyframes grow { from { transform: scaleX(0); } }
 @keyframes appear { from { opacity: 0; transform: translateY(6px); } }

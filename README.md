@@ -42,7 +42,7 @@ To check the database connection, set `DATABASE_URL` in the same file and run `.
 .venv\Scripts\python -m uvicorn app.main:app --reload
 ```
 
-With `npm run dev` also running, open http://localhost:5173 and choose a sample applicant.
+With `npm run dev` also running, open http://localhost:5173, choose **Try Demo** and then a sample applicant.
 
 The routes are described at http://localhost:8000/docs. Call `POST /api/session` there first.
 

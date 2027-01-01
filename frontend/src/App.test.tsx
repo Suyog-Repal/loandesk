@@ -45,7 +45,7 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
-const open = (path = '/') => {
+const open = (path = '/dashboard') => {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
   render(<RouterProvider router={router} />)
   return router
@@ -53,7 +53,7 @@ const open = (path = '/') => {
 const made = (key: string) => calls.filter(c => c.key === key)
 
 test('every page warns against real documents', async () => {
-  for (const path of ['/', '/applications', '/applications/new', '/nowhere']) {
+  for (const path of ['/dashboard', '/applications', '/applications/new', '/nowhere']) {
     open(path)
     expect(screen.getByRole('note').textContent).toContain('never real ones')
     cleanup()

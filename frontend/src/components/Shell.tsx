@@ -6,7 +6,7 @@ import { Button, ButtonLink } from './ui/Button'
 import { Dialog } from './ui/Dialog'
 
 const pages = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/applications', label: 'Applications', icon: FileStack },
   { to: '/policy', label: 'Lending policy', icon: Scale },
 ]
@@ -16,13 +16,13 @@ const fade = 'whitespace-nowrap transition-opacity duration-200 '
 /** label is the class that fades the words out when only icons fit. They stay available to screen readers. */
 function Navigation({ label, onNavigate }: { label: string; onNavigate?: () => void }) {
   return <nav aria-label="Main" className="space-y-1 px-3">{pages.map(({ to, label: text, icon: Icon }) =>
-    <NavLink key={to} to={to} end={to === '/'} onClick={onNavigate} title={text}
+    <NavLink key={to} to={to} onClick={onNavigate} title={text}
       className={({ isActive }) => 'flex h-10 items-center gap-3 rounded-md px-3 text-sm font-semibold transition-colors ' + (isActive ? 'bg-white/14 text-white' : 'text-white/75 hover:bg-white/8 hover:text-white')}>
       <Icon size={18} className="shrink-0" aria-hidden /><span className={fade + label}>{text}</span></NavLink>)}</nav>
 }
 
 function Brand({ label }: { label: string }) {
-  return <Link to="/" className="flex h-16 items-center gap-3 px-[1.1875rem] font-semibold text-white" aria-label="LoanDesk, dashboard">
+  return <Link to="/dashboard" className="flex h-16 items-center gap-3 px-[1.1875rem] font-semibold text-white" aria-label="LoanDesk, dashboard">
     <img src="/logo.svg" alt="" className="size-[1.625rem] shrink-0" /><span className={'text-lg tracking-tight ' + fade + label}>LoanDesk</span></Link>
 }
 
@@ -37,7 +37,7 @@ export function Shell() {
   const [drawer, setDrawer] = useState(false)
   const [samples, setSamples] = useState(false)
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSED) === '1')
-  const main = useRef<HTMLElement>(null), { pathname } = useLocation(), shown = useRef(pathname)
+  const main = useRef<HTMLElement>(null), { pathname, key } = useLocation(), shown = useRef(key === 'default' ? pathname : null) // null when arriving from the landing page
   useEffect(() => { // a new page starts at the top, for the eye and for the keyboard
     if (shown.current === pathname) return
     shown.current = pathname
