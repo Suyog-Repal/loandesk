@@ -7,7 +7,7 @@
   "routes": [
     {
       "src": "/api/(.*)",
-      "dest": "https://loandesk-api.onrender.com/api/$1",
+      "dest": "https://loandesk-8583.onrender.com/api/$1",
       "transforms": [
         {
           "type": "request.headers",

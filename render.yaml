@@ -1,7 +1,7 @@
 # Render Blueprint for the API. Steps are in docs/DEPLOYMENT.md.
 services:
   - type: web
-    name: loandesk-api
+    name: loandesk # served at https://loandesk-8583.onrender.com
     runtime: python
     plan: free
     region: singapore # beside the Neon database

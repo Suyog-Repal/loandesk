@@ -19,7 +19,7 @@ Choose **New > Blueprint** and select the repository. Render reads `render.yaml`
 
 | Setting | Value |
 |---|---|
-| Name | `loandesk-api` |
+| Name | `loandesk`, served at `https://loandesk-8583.onrender.com` |
 | Runtime, plan, region | Python, Free, Singapore (beside Neon) |
 | Root directory | Leave empty. The sample PDFs are in `data/`, outside `backend/` |
 | Build command | `pip install -r backend/requirements.txt -c backend/constraints.txt` |
@@ -39,9 +39,9 @@ Choose **New > Blueprint** and select the repository. Render reads `render.yaml`
 | `COOKIE_SECURE` | `true` |
 | `FORWARDED_ALLOW_IPS` | `*` |
 
-Render sets `PORT` itself. Wait for the first deploy, then open `https://YOUR-API.onrender.com/api/health`. It should show `"status":"ok"` and `"database":"ok"`.
+Render sets `PORT` itself. Wait for the first deploy, then open `https://loandesk-8583.onrender.com/api/health`. It should show `"status":"ok"` and `"database":"ok"`.
 
-**Check the address before going on.** If Render gave the service another name than `loandesk-api.onrender.com`, change `dest` in `frontend/vercel.json` and push that first. Otherwise Vercel would send requests, and the secret, to someone else's service.
+**If you deploy your own copy,** Render gives it another address. Change `dest` in `frontend/vercel.json` and push that first. Otherwise Vercel would send requests, and your secret, to this service instead of yours.
 
 ## 3. Vercel
 
@@ -65,7 +65,7 @@ After the first deploy, make sure `ALLOWED_ORIGINS` on Render matches the addres
 1. Open the web address. The first request after a quiet spell can take about a minute.
 2. Choose a sample applicant and process it. This uses real model quota.
 3. Reload. The same application should still be there.
-4. Open `https://YOUR-API.onrender.com/api/policy`. It should answer `not_through_proxy`.
+4. Open `https://loandesk-8583.onrender.com/api/policy`. It should answer `not_through_proxy`.
 
 | Problem | Cause |
 |---|---|
