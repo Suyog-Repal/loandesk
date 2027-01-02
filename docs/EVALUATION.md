@@ -1,6 +1,6 @@
 # Evaluation
 
-Measured on 1 January 2027 with live calls to Groq and Gemini. Every applicant is synthetic. No figure on this page comes from a mocked model; where a stand-in model was used, the text says so.
+Measured on 1 and 2 January 2027 with live calls to Groq and Gemini. Every applicant is synthetic. No figure on this page comes from a mocked model; where a stand-in model was used, the text says so.
 
 ## Summary
 
@@ -9,12 +9,12 @@ Measured on 1 January 2027 with live calls to Groq and Gemini. Every applicant i
 | Hold-out | gpt-oss-20b | 7 of 7 | **0** | 6 of 7 | 58 of 63 | 34 of 35 |
 | Hold-out | gemini-3.5-flash-lite, the fallback | 7 of 7 | **0** | 6 of 7 | 58 of 63 | 34 of 35 |
 | Development | gemini-3.5-flash-lite, the fallback | 11 of 11 | **0** | 11 of 11 | 99 of 99 | 55 of 55 |
-| Development | gpt-oss-120b, the first choice | **0 of 11** | | | | |
-| Hold-out | gpt-oss-120b, the first choice | **Not started** | | | | |
+| Hold-out | gpt-oss-120b, the first choice | 7 of 7 | **0** | 5 of 7 | 20 of 63 | 13 of 35 |
+| Development | gpt-oss-120b, the first choice | 11 of 11 | **0** | 10 of 11 | 94 of 99 | 54 of 55 |
 
 Each row is one model alone. The evaluator never falls back, so no score mixes models.
 
-**The first-choice model has not been evaluated with the current prompts.** The Groq account allows 100 requests a day for gpt-oss-120b, and they were used up before this evaluation began. One request returns about every 14 minutes. The two sets need about 90. Nothing on this page is a claim about gpt-oss-120b beyond the older run listed under development results.
+**The first-choice model did worst on the hold-out set.** gpt-oss-120b had trouble with the printed statement dates in the hold-out layout. Code refused what it returned, so most facts stayed empty and every file was referred. No wrong fact was shown as verified and nothing was approved wrongly, but an officer would have had to do most of the work on those files. [What went wrong](#the-larger-model-did-worse).
 
 **What has been tuned, and on what.** Prompts and checks were tuned on the development cases, so their scores are not independent. Nothing was tuned on the hold-out cases, but the author knew their answers. See [how independent this is](#how-independent-is-this).
 
@@ -56,6 +56,41 @@ One run, after the Gemini code was finished. It made the same single mistake, in
 
 The notes that were used state correct facts. Some are clumsy, such as "Rule R4 noted 2 in 3 months", and those for H01 and H06 call R9 "not available" when its result is Refer.
 
+### gpt-oss-120b
+
+H01 ran on 1 January 2027 before the daily limit ran out, and H02 to H07 on 2 January. Prompts, checks and data were the same on both days, and saved answers were reused.
+
+| Measure | Result | What it means |
+| --- | --- | --- |
+| Wrong approvals | 0 | |
+| Recommendations | 5 of 7 | H01 should be approved and H02 rejected. Both were referred |
+| Policy rules | 20 of 63 | 37 of the 43 misses were not evaluated. The other six are R9 reporting the gap |
+| Facts | 13 of 35 | All 22 misses were left empty |
+| Wrong facts shown as verified | 0 | |
+| Calculations | 9 of 21 | |
+| Slip and statement header fields | 138 of 168 | 30 left out, none wrong |
+| Transactions, fully right | 29 of 98 | 66 left out, and 3 wrong labels in H01 |
+| Evidence shown that is on its page and the right line | 48 of 48 | |
+| Evidence that should be shown | 48 of 212 | |
+| Notes replaced by the template | 4 of 7 | One saved answer, used for four cases. See below |
+| Model time for a file | 6.4 to 11.2 seconds | |
+| Waiting for the limit per minute | 56 seconds a file on average | Free tier only |
+| Tokens for a file | about 11,200: 5,700 in and 5,500 out | |
+
+| Case | Expected | Got | Rules right | Cause |
+| --- | --- | --- | --- | --- |
+| H01 | Approve | Refer | 4 of 9 | Salary credits labelled "other", as with the other models |
+| H02 | Reject | Refer | 2 of 9 | Statement period refused. R3, which should reject, was not evaluated |
+| H03 | Refer | Refer | 2 of 9 | Statement period refused. Right outcome, but R5 was not evaluated |
+| H04 | Refer | Refer | 2 of 9 | Statement period refused. R6, the right reason, was still found |
+| H05 | Refer | Refer | 2 of 9 | Statement period refused. Right outcome, but R8 was not evaluated |
+| H06 | Refer | Refer | 6 of 9 | One salary row refused. R9, one of the right reasons, was still found |
+| H07 | Refer | Refer | 2 of 9 | Statement period refused. Right outcome, but R7 was not evaluated |
+
+**The 5 of 7 is kinder than it looks.** Every file was referred, and a file that cannot be read is always referred. Five of the seven cases expect a referral, so a model that read no statement at all would also score 5 of 7. The rules and facts are the better measure here.
+
+Case totals in `data/results` count 42 calls, because four cases had the same note prompt and share one saved answer. 39 calls were really made. Waiting times and tokens above count each call once.
+
 ### How independent is this?
 
 - **No tuning.** No prompt, extraction check, rule or limit was changed because of a hold-out result. Each model ran the cases once.
@@ -63,11 +98,23 @@ The notes that were used state correct facts. Some are clumsy, such as "Rule R4 
 - **The PDF layout was made late.** Layout B was drawn on the day of the evaluation by an author who knew the prompts and checks. It uses other labels, date styles and column order, but a stranger might have drawn something harder.
 - **One fix came from reading these results.** It is the note check described next, and the first score stands.
 - **Code changed between the two runs.** Extraction now accepts a quote whose label was left out, as described under development results. That came from a development case. Scoring the saved gpt-oss-20b answers again with the new code gives the same figures.
-- **The second run was less blind.** The gpt-oss-20b results were known by then.
+- **Later runs were less blind.** The gpt-oss-20b results were known before Gemini ran, and both before gpt-oss-120b finished.
 
 ### Failures
 
-**H01: salary not recognised, by either model.** The statement says `NEFT CR PAVANA ANALYTICS`. Both models labelled the three credits "other", because the wording never says salary. With no salary credit, income stayed empty, five rules could not pass and the file was referred. This is the safe direction, but an officer would have to enter the income by hand. Not fixed: code could compare credits with the employer's name on the slips, but making that change now would be tuning on the hold-out.
+**H01: salary not recognised, by any of the three models.** The statement says `NEFT CR PAVANA ANALYTICS`. All three labelled the three credits "other", because the wording never says salary. With no salary credit, income stayed empty, five rules could not pass and the file was referred. This is the safe direction, but an officer would have to enter the income by hand. Not fixed: code could compare credits with the employer's name on the slips, but making that change now would be tuning on the hold-out.
+
+<a id="the-larger-model-did-worse"></a>
+**H02 to H07: statement dates and rows, by gpt-oss-120b only.** The page says `Statement dates 01/10/2026 to 31/12/2026`. Without both dates confirmed, the app drops the whole statement.
+
+- **Quotes that are not on the page.** In H02, H04, H05 and H07 the answer that was kept quoted the end as "Statement dates 31/12/2026", leaving out the middle. The words are not together on the page, so the quote was refused.
+- **Day and month swapped.** In H03 and H05 it returned 01/10/2026 as 10 January, although the prompt says dates are day first. The printed date says 1 October, so the value was refused.
+- **The second try did not repair it.** An answer with faults is asked for once more, and the one with fewer faults is kept. In H07 the first answer had the dates right and both balances refused. The second had only the end date refused, so it was kept, and the statement was lost. In H05 the second answer had the dates right but one wrong row. That counted as equal, so the first was kept.
+- **A balance from another row.** In H06 the October salary row was returned with the balance of the November one, ₹1,10,600 instead of ₹75,300. The row was refused, and the rules that need every row were not evaluated.
+
+The checks worked: doubtful values were refused, not guessed. But the values were on the page and a person would call most of these quotes harmless. Nothing was changed, because changing prompts or checks now would be tuning on the hold-out. gpt-oss-20b and Gemini read the same seven statements without this problem.
+
+**H02, H03, H05 and H07: a correct note from gpt-oss-120b replaced.** The note check refuses "cannot" shortly before the outcome. The note said the application "cannot be fully assessed and should be referred", which is correct, so this was a false alarm. The officer got the template. In H04 the note says the bank statement is not readable. The statement is fine; the model's answer was refused. That wording comes from the app's own reason text and can mislead an officer.
 
 **H07: a false sentence in the note from gpt-oss-20b.** The model wrote that "₹3,70,000 exceeds the allowed maximum of ₹10,00,000". The recommendation was right, and both figures were real, so the note check accepted it. The check now also tests comparisons between two figures, and this note would be replaced by the template. Scoring the same saved answers again changes only the template count, from 2 to 3. Of the five notes that first came from the model, one was false and one (H06) loosely listed R9 among rules that could not be evaluated. The other three were accurate.
 
@@ -92,7 +139,25 @@ The notes that were used state correct facts. Some are clumsy, such as "Rule R4 
 
 ### gpt-oss-120b
 
-Not finished: 0 of 11. Every attempt on 1 January 2027 was refused with "Limit 100, Used 100".
+Run on 2 January 2027 with the prompts in use, extract-6.
+
+| Measure | Result |
+| --- | --- |
+| Wrong approvals, and wrong facts shown as verified | 0 and 0 |
+| Recommendations, rules, facts, calculations | 10 of 11, 94 of 99, 54 of 55, 31 of 33 |
+| Header fields and transactions | 258 of 264 and 192 of 192 |
+| Evidence shown, on its page and the right line | 364 of 364, of 371 expected |
+| Notes replaced by the template | 2 of 11 (A05, A10) |
+| Model time for a file | 5.8 to 8.9 seconds |
+| Waiting for the limit per minute | 47 seconds a file on average |
+| Tokens for a file | about 9,250: 4,870 in and 4,380 out |
+| Requests | 56 for 56 calls |
+
+**A01: a pay month left out.** On the November slip the model returned no month, although it is printed in the heading. Without a month the slip cannot be used, so income stayed empty, five rules missed and a file that should be approved was referred. The second try covers values that could not be confirmed, not values left out, so it was not asked again. Gemini read this slip correctly.
+
+**Notes.** A05 gave correct figures without naming the rules, which the check refuses by design. A10 explained that "3 or more rejects", and the check took "rejects" for another outcome. That is a false alarm. The note for A01 calls the November slip missing or unreadable, which is not true of the slip itself.
+
+These cases use the layout the prompts were tuned on, which may be why the score is so much better than on the hold-out set.
 
 Earlier runs, before these measures existed:
 
@@ -212,9 +277,9 @@ These are checks that the site works. They use development cases and are not add
 | **Model cost for a file** | **about $0.002** | **about $0.009** |
 | Model time for a file | 4 to 5 seconds | 8 to 16 seconds |
 
-At 500 files a week, that is about $0.80 or $4.50 a week. The actual cost so far is zero, because everything ran on free tiers. gpt-oss-120b is listed at $0.33 and $0.71, but its tokens have not been measured here. Prices are from [Groq](https://console.groq.com/docs/models) and [Google](https://ai.google.dev/gemini-api/docs/pricing) on 1 January 2027 and can change. Hosting, and longer real statements, would add to this.
+At 500 files a week, that is about $0.80 or $4.50 a week. The actual cost so far is zero, because everything ran on free tiers. gpt-oss-120b is listed at $0.33 and $0.71. With about 11,200 tokens a file on the hold-out set, that is about $0.006 a file, or $3 a week. Prices are from [Groq](https://console.groq.com/docs/models) and [Google](https://ai.google.dev/gemini-api/docs/pricing) on 1 January 2027 and can change. Hosting, and longer real statements, would add to this.
 
-On free tiers, waiting for limits takes longer than the models do. The hold-out runs waited 10 to 30 seconds a file.
+On free tiers, waiting for limits takes longer than the models do. The hold-out runs waited 10 to 56 seconds a file, the longest on gpt-oss-120b.
 
 ## Run it again
 
@@ -232,7 +297,7 @@ From `backend`, with `GROQ_API_KEY` in `backend/.env`:
 
 Full scores, including every miss and note, are saved in `data/results`. Each file records the model, prompt version and a fingerprint of the code.
 
-The raw model answers behind those scores are in [`docs/evaluation`](evaluation), one line per call, with the time and token counts of each request. They hold synthetic applicants only, and no keys or account details. There is no file for gpt-oss-120b, because its evaluation is still pending.
+The raw model answers behind those scores are in [`docs/evaluation`](evaluation), one line per call, with the time and token counts of each request. They hold synthetic applicants only, and no keys or account details. gpt-oss-120b has 39 answers for the hold-out set and 56 for the development set.
 
 Replaying these files with the network blocked gives the same scores as `data/results`. Only timings and the code fingerprint differ.
 

@@ -202,18 +202,21 @@ Any reject means **Reject**. Otherwise any refer, or any rule that could not be 
 | Hold-out | gpt-oss-20b | 7 of 7 | **0** | 6 of 7 | 58 of 63 | 34 of 35 |
 | Hold-out | gemini-3.5-flash-lite | 7 of 7 | **0** | 6 of 7 | 58 of 63 | 34 of 35 |
 | Development | gemini-3.5-flash-lite | 11 of 11 | **0** | 11 of 11 | 99 of 99 | 55 of 55 |
-| Both | gpt-oss-120b, the first choice on the live site | **Not evaluated yet** | | | | |
+| Hold-out | gpt-oss-120b, the first choice on the live site | 7 of 7 | **0** | 5 of 7 | 20 of 63 | 13 of 35 |
+| Development | gpt-oss-120b | 11 of 11 | **0** | 10 of 11 | 94 of 99 | 54 of 55 |
 
 How to read this:
 
-- **The model the live site asks first has no score yet.** Its free limit of 100 requests a day ran out before the evaluation. The two sets need about 90.
+- **The model the live site asks first did worst on the hold-out set.** In 5 of 7 files, gpt-oss-120b shortened or misread the printed statement dates. Code refused the dates, which drops the whole statement, so the file is referred with most rules not evaluated.
+- **Its 5 of 7 is kinder than it looks.** All seven files were referred, and five of them should be. In three of those five (H03, H05 and H07) the rule that should have caused the referral was never evaluated.
+- **No model got a wrong fact shown as verified.** Every miss left a fact empty and sent the file to a person.
 - **The development score is not independent.** Prompts and checks were tuned on those cases.
 - **The hold-out set is unseen by the models and the tuning, not by the author,** who wrote both sets and knew the expected answers.
 - **Eighteen small, clean cases do not predict accuracy on real files.**
 
 On true facts, without a model, the rules and calculations match all 18 expected outcomes, so the errors above come from reading. Full measures, failures and method are in [Evaluation](docs/EVALUATION.md).
 
-**The known failure, H01.** The statement says `NEFT CR PAVANA ANALYTICS` and never says salary. Both models labelled the credits "other", so income stayed empty and a file that should be approved was referred. It failed in the safe direction. It is not fixed, because fixing it now would be tuning on the hold-out set.
+**The failure all three models share, H01.** The statement says `NEFT CR PAVANA ANALYTICS` and never says salary. All three models labelled the credits "other", so income stayed empty and a file that should be approved was referred. It failed in the safe direction. It is not fixed, because fixing it now would be tuning on the hold-out set.
 
 ## What does not work yet
 
@@ -227,7 +230,7 @@ On true facts, without a model, the rules and calculations match all 18 expected
 
 **What I would do next**
 
-1. Finish the gpt-oss-120b evaluation, then write a fresh hold-out set by someone who has not seen the code.
+1. Get a fresh hold-out set from someone who has not seen the code, and use it to decide which model is asked first. On the results above, gpt-oss-120b should not be.
 2. Match salary credits to the employer's name on the slips, and test that on the fresh set.
 3. Ask about any unexplained repeating debit, which would close the gap described above for an EMI with no clear wording.
 4. Sit with credit officers, measure time per file and count their corrections.
@@ -304,7 +307,7 @@ Scores are written to [`data/results`](data/results), with the model, prompt ver
 | Optional: cost and response time | [Evaluation](docs/EVALUATION.md#cost-and-response-time) |
 | Going further: show where every number came from | Done |
 | Going further: spot inconsistent documents | Done, as rule R8. It reports differences and never claims tampering |
-| Going further: compare a small and a large open model | Not done. The larger model's run is pending |
+| Going further: compare a small and a large open model | Done on the hold-out set: gpt-oss-20b read it better than gpt-oss-120b. See [Evaluation](docs/EVALUATION.md#the-larger-model-did-worse) |
 | Going further: scanned images, Hindi or Marathi | Not done |
 
 ## AI use

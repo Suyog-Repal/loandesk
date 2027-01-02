@@ -50,7 +50,7 @@ H06 also leaves R3 to R5 as `NOT_EVALUATED`, because rows may be missing.
 
 **Hold-out rules**
 
-- Do not put them in prompts or tune against them. They were first run on 1 January 2027, on gpt-oss-20b and then gemini-3.5-flash-lite.
+- Do not put them in prompts or tune against them. They were first run on 1 January 2027, on gpt-oss-20b and then gemini-3.5-flash-lite. gpt-oss-120b ran H01 that day and the other six on 2 January.
 - Run once on the frozen version and publish the result, whatever it is.
 - If a failure leads to a fix, report the first score and the later score separately.
 - They are not shown as samples in the app.

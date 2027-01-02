@@ -45,8 +45,8 @@ No model was trained or fine-tuned. Improvements came from prompts and from the 
 - **One code change came from a Gemini mistake on a development case.** Gemini left out the label beside a figure, so code now looks for the label on the same line. The published development score is from after this change.
 - **The hold-out answers were not secret.** The author and the assistant wrote both sets, and the table of hold-out outcomes was open during development. No prompt, rule or extraction check was changed because of a hold-out result.
 - **One note check was tightened after reading hold-out notes.** It makes the check stricter and did not change a recommendation. The first score is kept.
-- **H01 failed on both models and was left as it is.** A salary credit that never says "salary" was not recognised, so a file that should be approved was referred.
-- **gpt-oss-120b, the model asked first on the live site, has no score with the current prompts.** Its daily limit ran out before the evaluation, and none of its 18 cases are finished. An older run with earlier prompts got 8 of 11 development recommendations right, with no wrong approval.
+- **H01 failed on all three models and was left as it is.** A salary credit that never says "salary" was not recognised, so a file that should be approved was referred.
+- **gpt-oss-120b, the model asked first on the live site, did worst on the hold-out set.** It got 5 of 7 recommendations and 20 of 63 rules right, against 6 of 7 and 58 of 63 for each of the other two. On the development cases it got 10 of 11. It approved nothing wrongly, and no wrong fact was shown as verified. It was chosen before it was measured, and nothing was changed after seeing these results.
 
 The figures are in [EVALUATION.md](EVALUATION.md).
 

@@ -1,0 +1,981 @@
+{
+ "set": "holdout",
+ "model": "openai/gpt-oss-120b",
+ "prompt_version": "extract-6",
+ "code": "d60f7563a4f2",
+ "policy": "demo-1.0",
+ "not_finished": [],
+ "stopped_because": null,
+ "summary": {
+  "cases": 7,
+  "wrong_approvals": 0,
+  "recommendations": [
+   5,
+   7
+  ],
+  "rules": [
+   20,
+   63
+  ],
+  "facts": [
+   13,
+   35
+  ],
+  "facts_wrong_but_shown_as_verified": 0,
+  "calculations": [
+   9,
+   21
+  ],
+  "fields_right_wrong_left_out": {
+   "header": [
+    138,
+    0,
+    30
+   ],
+   "transactions": [
+    29,
+    3,
+    66
+   ]
+  },
+  "evidence": {
+   "shown": 48,
+   "on_page": 48,
+   "right_quote": 48,
+   "expected": 212,
+   "supplied": 48
+  },
+  "notes_from_template": 4,
+  "model_calls": 42,
+  "requests": 42,
+  "model_seconds": 61.7,
+  "minute_limit_wait": 449.0,
+  "prompt_tokens": 42136,
+  "completion_tokens": 39095
+ },
+ "cases": [
+  {
+   "id": "H01",
+   "purpose": "Varying pay, unfamiliar layout, credit not labelled as salary",
+   "recommendation": "REFER",
+   "expected": "APPROVE",
+   "rules": {
+    "R1": "PASS",
+    "R2": "NOT_EVALUATED",
+    "R3": "NOT_EVALUATED",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS",
+    "R7": "NOT_EVALUATED",
+    "R8": "NOT_EVALUATED",
+    "R9": "REFER"
+   },
+   "expected_rules": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS",
+    "R7": "PASS",
+    "R8": "PASS",
+    "R9": "PASS"
+   },
+   "facts": {
+    "net_monthly_income": {
+     "read": null,
+     "true": "60100.00",
+     "status": "missing",
+     "right": false
+    },
+    "existing_emis": {
+     "read": "5000.00",
+     "true": "5000.00",
+     "status": "verified",
+     "right": true
+    },
+    "average_balance": {
+     "read": "63958.70",
+     "true": "63958.70",
+     "status": "verified",
+     "right": true
+    },
+    "bounce_count": {
+     "read": 0,
+     "true": 0,
+     "status": "verified",
+     "right": true
+    },
+    "employment_months": {
+     "read": 83,
+     "true": 83,
+     "status": "verified",
+     "right": true
+    }
+   },
+   "calculations": {
+    "proposed_emi": {
+     "got": "8544.00",
+     "true": "8544.00"
+    },
+    "foir_percent": {
+     "got": null,
+     "true": "22.54"
+    },
+    "eligible_amount": {
+     "got": null,
+     "true": "250000.00"
+    }
+   },
+   "fields": {
+    "counts": {
+     "header": [
+      24,
+      0,
+      0
+     ],
+     "transactions": [
+      15,
+      3,
+      0
+     ]
+    },
+    "misses": [
+     "row 2026-10-30 NEFT CR PAVANA ANALYTICS: read ('2026-10-30', Decimal('84500.00'), Decimal('61200.00'), 'other'), true ('2026-10-30', Decimal('84500.00'), Decimal('61200.00'), 'salary')",
+     "row 2026-11-30 NEFT CR PAVANA ANALYTICS: read ('2026-11-30', Decimal('111550.00'), Decimal('58750.00'), 'other'), true ('2026-11-30', Decimal('111550.00'), Decimal('58750.00'), 'salary')",
+     "row 2026-12-30 NEFT CR PAVANA ANALYTICS: read ('2026-12-30', Decimal('140200.00'), Decimal('60350.00'), 'other'), true ('2026-12-30', Decimal('140200.00'), Decimal('60350.00'), 'salary')"
+    ]
+   },
+   "evidence": {
+    "shown": 30,
+    "on_page": 30,
+    "right_quote": 30,
+    "expected": 36,
+    "supplied": 30
+   },
+   "problems": [],
+   "instruction_found": false,
+   "note": {
+    "source": "model",
+    "fallback_reason": null,
+    "text": "Draft recommendation: Refer\nProposed EMI: ₹8,544, net monthly income: not available, FOIR: not available, eligible amount: not available.\n\nThe draft recommendation is to refer this application for review. Income could not be evaluated due to missing salary credits (R2). FOIR could not be evaluated because salary credits were not identified (R3). The loan amount assessment could not be performed without salary credit information (R7). Consistency could not be checked for the same reason (R8). Completeness was flagged for referral as salary credits are not available (R9).\n\nSynthetic policy demo-1.0. The credit officer makes the decision."
+   },
+   "model_calls": 5,
+   "requests": 5,
+   "model_seconds": 6.4,
+   "own_seconds": 0.03,
+   "minute_limit_wait": 3.0,
+   "prompt_tokens": 4746,
+   "completion_tokens": 4060,
+   "answered_at": [
+    "2027-01-01T15:40:29+00:00",
+    "2027-01-01T15:40:37+00:00"
+   ]
+  },
+  {
+   "id": "H02",
+   "purpose": "FOIR too high and the affordable loan is below the minimum",
+   "recommendation": "REFER",
+   "expected": "REJECT",
+   "rules": {
+    "R1": "PASS",
+    "R2": "NOT_EVALUATED",
+    "R3": "NOT_EVALUATED",
+    "R4": "NOT_EVALUATED",
+    "R5": "NOT_EVALUATED",
+    "R6": "PASS",
+    "R7": "NOT_EVALUATED",
+    "R8": "NOT_EVALUATED",
+    "R9": "REFER"
+   },
+   "expected_rules": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "REJECT",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS",
+    "R7": "PASS",
+    "R8": "PASS",
+    "R9": "PASS"
+   },
+   "facts": {
+    "net_monthly_income": {
+     "read": null,
+     "true": "30000.00",
+     "status": "unverified",
+     "right": false
+    },
+    "existing_emis": {
+     "read": null,
+     "true": "14500.00",
+     "status": "unverified",
+     "right": false
+    },
+    "average_balance": {
+     "read": null,
+     "true": "23139.13",
+     "status": "unverified",
+     "right": false
+    },
+    "bounce_count": {
+     "read": null,
+     "true": 0,
+     "status": "unverified",
+     "right": false
+    },
+    "employment_months": {
+     "read": 51,
+     "true": 51,
+     "status": "verified",
+     "right": true
+    }
+   },
+   "calculations": {
+    "proposed_emi": {
+     "got": "5127.00",
+     "true": "5127.00"
+    },
+    "foir_percent": {
+     "got": null,
+     "true": "65.42"
+    },
+    "eligible_amount": {
+     "got": null,
+     "true": "14000.00"
+    }
+   },
+   "fields": {
+    "counts": {
+     "header": [
+      18,
+      0,
+      6
+     ],
+     "transactions": [
+      0,
+      0,
+      15
+     ]
+    },
+    "misses": [
+     "bank-statement.pdf account_name: left out, true Omkar Jadhav",
+     "bank-statement.pdf account_last4: left out, true 9238",
+     "bank-statement.pdf period_start: left out, true 2026-10-01",
+     "bank-statement.pdf period_end: left out, true 2026-12-31",
+     "bank-statement.pdf opening_balance: left out, true 30000.00",
+     "bank-statement.pdf closing_balance: left out, true 54300.00",
+     "row 2026-10-05 NACH DR SHARAVATI CONSUMER LOAN EMI: left out, true ('2026-10-05', Decimal('15500.00'), Decimal('-14500.00'), 'emi')",
+     "row 2026-10-12 UPI GROCERIES: left out, true ('2026-10-12', Decimal('10500.00'), Decimal('-5000.00'), 'other')",
+     "row 2026-10-18 BILLPAY ELECTRICITY: left out, true ('2026-10-18', Decimal('9600.00'), Decimal('-900.00'), 'other')",
+     "row 2026-10-24 CARD PURCHASE: left out, true ('2026-10-24', Decimal('8100.00'), Decimal('-1500.00'), 'other')",
+     "row 2026-10-30 SALARY KOYNA FOODS: left out, true ('2026-10-30', Decimal('38100.00'), Decimal('30000.00'), 'salary')",
+     "row 2026-11-05 NACH DR SHARAVATI CONSUMER LOAN EMI: left out, true ('2026-11-05', Decimal('23600.00'), Decimal('-14500.00'), 'emi')",
+     "row 2026-11-12 UPI GROCERIES: left out, true ('2026-11-12', Decimal('18600.00'), Decimal('-5000.00'), 'other')",
+     "row 2026-11-18 BILLPAY ELECTRICITY: left out, true ('2026-11-18', Decimal('17700.00'), Decimal('-900.00'), 'other')",
+     "row 2026-11-24 CARD PURCHASE: left out, true ('2026-11-24', Decimal('16200.00'), Decimal('-1500.00'), 'other')",
+     "row 2026-11-30 SALARY KOYNA FOODS: left out, true ('2026-11-30', Decimal('46200.00'), Decimal('30000.00'), 'salary')",
+     "row 2026-12-05 NACH DR SHARAVATI CONSUMER LOAN EMI: left out, true ('2026-12-05', Decimal('31700.00'), Decimal('-14500.00'), 'emi')",
+     "row 2026-12-12 UPI GROCERIES: left out, true ('2026-12-12', Decimal('26700.00'), Decimal('-5000.00'), 'other')",
+     "row 2026-12-18 BILLPAY ELECTRICITY: left out, true ('2026-12-18', Decimal('25800.00'), Decimal('-900.00'), 'other')",
+     "row 2026-12-24 CARD PURCHASE: left out, true ('2026-12-24', Decimal('24300.00'), Decimal('-1500.00'), 'other')",
+     "row 2026-12-30 SALARY KOYNA FOODS: left out, true ('2026-12-30', Decimal('54300.00'), Decimal('30000.00'), 'salary')"
+    ]
+   },
+   "evidence": {
+    "shown": 3,
+    "on_page": 3,
+    "right_quote": 3,
+    "expected": 33,
+    "supplied": 3
+   },
+   "problems": [
+    "bank-statement.pdf: Page 1: the period end could not be confirmed in the document.",
+    "bank-statement.pdf: The statement period could not be confirmed."
+   ],
+   "instruction_found": false,
+   "note": {
+    "source": "template",
+    "fallback_reason": "it contradicted the calculated recommendation",
+    "text": "Draft recommendation: Refer\nProposed EMI: ₹5,127, net monthly income: not available, FOIR: not available, eligible amount: not available.\n\nRules that did not pass:\n- R2 Income (not evaluated): Could not be checked: bank statement is missing or unreadable.\n- R3 FOIR (not evaluated): Could not be checked: bank statement is missing or unreadable.\n- R4 Bounced payments (not evaluated): Could not be checked: bank statement is missing or unreadable.\n- R5 Average balance (not evaluated): Could not be checked: bank statement is missing or unreadable.\n- R7 Loan amount (not evaluated): Could not be checked: bank statement is missing or unreadable.\n- R8 Consistency (not evaluated): Could not be checked: bank statement is missing or unreadable; a name, employer or account number is missing or unreadable.\n- R9 Completeness (refer): Not available: bank statement is missing or unreadable; a name, employer or account number is missing or unreadable; an uploaded document could not be read or used.\n\nSynthetic policy demo-1.0. The credit officer makes the decision."
+   },
+   "model_calls": 7,
+   "requests": 7,
+   "model_seconds": 11.2,
+   "own_seconds": 0.16,
+   "minute_limit_wait": 60.0,
+   "prompt_tokens": 7043,
+   "completion_tokens": 7025,
+   "answered_at": [
+    "2027-01-01T15:40:59+00:00",
+    "2027-01-02T17:23:44+00:00"
+   ]
+  },
+  {
+   "id": "H03",
+   "purpose": "Good income, but money leaves straight away",
+   "recommendation": "REFER",
+   "expected": "REFER",
+   "rules": {
+    "R1": "PASS",
+    "R2": "NOT_EVALUATED",
+    "R3": "NOT_EVALUATED",
+    "R4": "NOT_EVALUATED",
+    "R5": "NOT_EVALUATED",
+    "R6": "PASS",
+    "R7": "NOT_EVALUATED",
+    "R8": "NOT_EVALUATED",
+    "R9": "REFER"
+   },
+   "expected_rules": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "REFER",
+    "R6": "PASS",
+    "R7": "PASS",
+    "R8": "PASS",
+    "R9": "PASS"
+   },
+   "facts": {
+    "net_monthly_income": {
+     "read": null,
+     "true": "75000.00",
+     "status": "unverified",
+     "right": false
+    },
+    "existing_emis": {
+     "read": null,
+     "true": "0.00",
+     "status": "unverified",
+     "right": false
+    },
+    "average_balance": {
+     "read": null,
+     "true": "7402.17",
+     "status": "unverified",
+     "right": false
+    },
+    "bounce_count": {
+     "read": null,
+     "true": 0,
+     "status": "unverified",
+     "right": false
+    },
+    "employment_months": {
+     "read": 68,
+     "true": 68,
+     "status": "verified",
+     "right": true
+    }
+   },
+   "calculations": {
+    "proposed_emi": {
+     "got": "13671.00",
+     "true": "13671.00"
+    },
+    "foir_percent": {
+     "got": null,
+     "true": "18.23"
+    },
+    "eligible_amount": {
+     "got": null,
+     "true": "400000.00"
+    }
+   },
+   "fields": {
+    "counts": {
+     "header": [
+      18,
+      0,
+      6
+     ],
+     "transactions": [
+      0,
+      0,
+      5
+     ]
+    },
+    "misses": [
+     "bank-statement.pdf account_name: left out, true Tanvi Shetty",
+     "bank-statement.pdf account_last4: left out, true 9375",
+     "bank-statement.pdf period_start: left out, true 2026-10-01",
+     "bank-statement.pdf period_end: left out, true 2026-12-31",
+     "bank-statement.pdf opening_balance: left out, true 2000.00",
+     "bank-statement.pdf closing_balance: left out, true 79000.00",
+     "row 2026-10-30 SALARY BHIMA PHARMA: left out, true ('2026-10-30', Decimal('77000.00'), Decimal('75000.00'), 'salary')",
+     "row 2026-11-01 UPI FAMILY TRANSFER: left out, true ('2026-11-01', Decimal('4000.00'), Decimal('-73000.00'), 'other')",
+     "row 2026-11-30 SALARY BHIMA PHARMA: left out, true ('2026-11-30', Decimal('79000.00'), Decimal('75000.00'), 'salary')",
+     "row 2026-12-01 UPI FAMILY TRANSFER: left out, true ('2026-12-01', Decimal('4000.00'), Decimal('-75000.00'), 'other')",
+     "row 2026-12-30 SALARY BHIMA PHARMA: left out, true ('2026-12-30', Decimal('79000.00'), Decimal('75000.00'), 'salary')"
+    ]
+   },
+   "evidence": {
+    "shown": 3,
+    "on_page": 3,
+    "right_quote": 3,
+    "expected": 26,
+    "supplied": 3
+   },
+   "problems": [
+    "bank-statement.pdf: Page 1: the period start could not be confirmed in the document.",
+    "bank-statement.pdf: The statement period could not be confirmed."
+   ],
+   "instruction_found": false,
+   "note": {
+    "source": "template",
+    "fallback_reason": "it contradicted the calculated recommendation",
+    "text": "Draft recommendation: Refer\nProposed EMI: ₹13,671, net monthly income: not available, FOIR: not available, eligible amount: not available.\n\nRules that did not pass:\n- R2 Income (not evaluated): Could not be checked: bank statement is missing or unreadable.\n- R3 FOIR (not evaluated): Could not be checked: bank statement is missing or unreadable.\n- R4 Bounced payments (not evaluated): Could not be checked: bank statement is missing or unreadable.\n- R5 Average balance (not evaluated): Could not be checked: bank statement is missing or unreadable.\n- R7 Loan amount (not evaluated): Could not be checked: bank statement is missing or unreadable.\n- R8 Consistency (not evaluated): Could not be checked: bank statement is missing or unreadable; a name, employer or account number is missing or unreadable.\n- R9 Completeness (refer): Not available: bank statement is missing or unreadable; a name, employer or account number is missing or unreadable; an uploaded document could not be read or used.\n\nSynthetic policy demo-1.0. The credit officer makes the decision."
+   },
+   "model_calls": 6,
+   "requests": 6,
+   "model_seconds": 8.1,
+   "own_seconds": 0.23,
+   "minute_limit_wait": 69.0,
+   "prompt_tokens": 5595,
+   "completion_tokens": 4310,
+   "answered_at": [
+    "2027-01-02T17:23:44+00:00",
+    "2027-01-02T17:24:41+00:00"
+   ]
+  },
+  {
+   "id": "H04",
+   "purpose": "One day short of 12 months in the job",
+   "recommendation": "REFER",
+   "expected": "REFER",
+   "rules": {
+    "R1": "PASS",
+    "R2": "NOT_EVALUATED",
+    "R3": "NOT_EVALUATED",
+    "R4": "NOT_EVALUATED",
+    "R5": "NOT_EVALUATED",
+    "R6": "REFER",
+    "R7": "NOT_EVALUATED",
+    "R8": "NOT_EVALUATED",
+    "R9": "REFER"
+   },
+   "expected_rules": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "REFER",
+    "R7": "PASS",
+    "R8": "PASS",
+    "R9": "PASS"
+   },
+   "facts": {
+    "net_monthly_income": {
+     "read": null,
+     "true": "50000.00",
+     "status": "unverified",
+     "right": false
+    },
+    "existing_emis": {
+     "read": null,
+     "true": "0.00",
+     "status": "unverified",
+     "right": false
+    },
+    "average_balance": {
+     "read": null,
+     "true": "49563.04",
+     "status": "unverified",
+     "right": false
+    },
+    "bounce_count": {
+     "read": null,
+     "true": 0,
+     "status": "unverified",
+     "right": false
+    },
+    "employment_months": {
+     "read": 11,
+     "true": 11,
+     "status": "verified",
+     "right": true
+    }
+   },
+   "calculations": {
+    "proposed_emi": {
+     "got": "6836.00",
+     "true": "6836.00"
+    },
+    "foir_percent": {
+     "got": null,
+     "true": "13.67"
+    },
+    "eligible_amount": {
+     "got": null,
+     "true": "200000.00"
+    }
+   },
+   "fields": {
+    "counts": {
+     "header": [
+      18,
+      0,
+      6
+     ],
+     "transactions": [
+      0,
+      0,
+      15
+     ]
+    },
+    "misses": [
+     "bank-statement.pdf account_name: left out, true Harsh Vora",
+     "bank-statement.pdf account_last4: left out, true 9512",
+     "bank-statement.pdf period_start: left out, true 2026-10-01",
+     "bank-statement.pdf period_end: left out, true 2026-12-31",
+     "bank-statement.pdf opening_balance: left out, true 35000.00",
+     "bank-statement.pdf closing_balance: left out, true 117800.00",
+     "row 2026-10-03 UPI RENT: left out, true ('2026-10-03', Decimal('24000.00'), Decimal('-11000.00'), 'other')",
+     "row 2026-10-12 UPI GROCERIES: left out, true ('2026-10-12', Decimal('18000.00'), Decimal('-6000.00'), 'other')",
+     "row 2026-10-18 BILLPAY ELECTRICITY: left out, true ('2026-10-18', Decimal('16600.00'), Decimal('-1400.00'), 'other')",
+     "row 2026-10-24 CARD PURCHASE: left out, true ('2026-10-24', Decimal('12600.00'), Decimal('-4000.00'), 'other')",
+     "row 2026-10-30 SALARY PENCH TEXTILES: left out, true ('2026-10-30', Decimal('62600.00'), Decimal('50000.00'), 'salary')",
+     "row 2026-11-03 UPI RENT: left out, true ('2026-11-03', Decimal('51600.00'), Decimal('-11000.00'), 'other')",
+     "row 2026-11-12 UPI GROCERIES: left out, true ('2026-11-12', Decimal('45600.00'), Decimal('-6000.00'), 'other')",
+     "row 2026-11-18 BILLPAY ELECTRICITY: left out, true ('2026-11-18', Decimal('44200.00'), Decimal('-1400.00'), 'other')",
+     "row 2026-11-24 CARD PURCHASE: left out, true ('2026-11-24', Decimal('40200.00'), Decimal('-4000.00'), 'other')",
+     "row 2026-11-30 SALARY PENCH TEXTILES: left out, true ('2026-11-30', Decimal('90200.00'), Decimal('50000.00'), 'salary')",
+     "row 2026-12-03 UPI RENT: left out, true ('2026-12-03', Decimal('79200.00'), Decimal('-11000.00'), 'other')",
+     "row 2026-12-12 UPI GROCERIES: left out, true ('2026-12-12', Decimal('73200.00'), Decimal('-6000.00'), 'other')",
+     "row 2026-12-18 BILLPAY ELECTRICITY: left out, true ('2026-12-18', Decimal('71800.00'), Decimal('-1400.00'), 'other')",
+     "row 2026-12-24 CARD PURCHASE: left out, true ('2026-12-24', Decimal('67800.00'), Decimal('-4000.00'), 'other')",
+     "row 2026-12-30 SALARY PENCH TEXTILES: left out, true ('2026-12-30', Decimal('117800.00'), Decimal('50000.00'), 'salary')"
+    ]
+   },
+   "evidence": {
+    "shown": 3,
+    "on_page": 3,
+    "right_quote": 3,
+    "expected": 36,
+    "supplied": 3
+   },
+   "problems": [
+    "bank-statement.pdf: Page 1: the period end could not be confirmed in the document.",
+    "bank-statement.pdf: The statement period could not be confirmed."
+   ],
+   "instruction_found": false,
+   "note": {
+    "source": "model",
+    "fallback_reason": null,
+    "text": "Draft recommendation: Refer\nProposed EMI: ₹6,836, net monthly income: not available, FOIR: not available, eligible amount: not available.\n\nThe draft recommendation is to refer this application for review. Employment tenure is short, with 11 completed months versus the required 12 (R6). The application lacks a readable bank statement, preventing evaluation of income, FOIR, bounced payments, average balance, loan amount, and consistency (R2, R3, R4, R5, R7, R8). Additionally, completeness cannot be confirmed due to missing or unreadable documents and details (R9). These points should be reviewed before a final decision can be made.\n\nSynthetic policy demo-1.0. The credit officer makes the decision."
+   },
+   "model_calls": 6,
+   "requests": 6,
+   "model_seconds": 9.3,
+   "own_seconds": 0.27,
+   "minute_limit_wait": 88.0,
+   "prompt_tokens": 6199,
+   "completion_tokens": 5748,
+   "answered_at": [
+    "2027-01-02T17:24:54+00:00",
+    "2027-01-02T17:26:20+00:00"
+   ]
+  },
+  {
+   "id": "H05",
+   "purpose": "Declared EMI does not appear in the statement",
+   "recommendation": "REFER",
+   "expected": "REFER",
+   "rules": {
+    "R1": "PASS",
+    "R2": "NOT_EVALUATED",
+    "R3": "NOT_EVALUATED",
+    "R4": "NOT_EVALUATED",
+    "R5": "NOT_EVALUATED",
+    "R6": "PASS",
+    "R7": "NOT_EVALUATED",
+    "R8": "NOT_EVALUATED",
+    "R9": "REFER"
+   },
+   "expected_rules": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS",
+    "R7": "PASS",
+    "R8": "REFER",
+    "R9": "PASS"
+   },
+   "facts": {
+    "net_monthly_income": {
+     "read": null,
+     "true": "58000.00",
+     "status": "unverified",
+     "right": false
+    },
+    "existing_emis": {
+     "read": null,
+     "true": "6000.00",
+     "status": "unverified",
+     "right": false
+    },
+    "average_balance": {
+     "read": null,
+     "true": "60027.17",
+     "status": "unverified",
+     "right": false
+    },
+    "bounce_count": {
+     "read": null,
+     "true": 0,
+     "status": "unverified",
+     "right": false
+    },
+    "employment_months": {
+     "read": 85,
+     "true": 85,
+     "status": "verified",
+     "right": true
+    }
+   },
+   "calculations": {
+    "proposed_emi": {
+     "got": "6836.00",
+     "true": "6836.00"
+    },
+    "foir_percent": {
+     "got": null,
+     "true": "22.13"
+    },
+    "eligible_amount": {
+     "got": null,
+     "true": "200000.00"
+    }
+   },
+   "fields": {
+    "counts": {
+     "header": [
+      18,
+      0,
+      6
+     ],
+     "transactions": [
+      0,
+      0,
+      15
+     ]
+    },
+    "misses": [
+     "bank-statement.pdf account_name: left out, true Sneha Kadam",
+     "bank-statement.pdf account_last4: left out, true 9649",
+     "bank-statement.pdf period_start: left out, true 2026-10-01",
+     "bank-statement.pdf period_end: left out, true 2026-12-31",
+     "bank-statement.pdf opening_balance: left out, true 42000.00",
+     "bank-statement.pdf closing_balance: left out, true 139500.00",
+     "row 2026-10-03 UPI RENT: left out, true ('2026-10-03', Decimal('30000.00'), Decimal('-12000.00'), 'other')",
+     "row 2026-10-12 UPI GROCERIES: left out, true ('2026-10-12', Decimal('23000.00'), Decimal('-7000.00'), 'other')",
+     "row 2026-10-18 BILLPAY ELECTRICITY: left out, true ('2026-10-18', Decimal('21500.00'), Decimal('-1500.00'), 'other')",
+     "row 2026-10-24 CARD PURCHASE: left out, true ('2026-10-24', Decimal('16500.00'), Decimal('-5000.00'), 'other')",
+     "row 2026-10-30 SALARY WARDHA ENGINEERING: left out, true ('2026-10-30', Decimal('74500.00'), Decimal('58000.00'), 'salary')",
+     "row 2026-11-03 UPI RENT: left out, true ('2026-11-03', Decimal('62500.00'), Decimal('-12000.00'), 'other')",
+     "row 2026-11-12 UPI GROCERIES: left out, true ('2026-11-12', Decimal('55500.00'), Decimal('-7000.00'), 'other')",
+     "row 2026-11-18 BILLPAY ELECTRICITY: left out, true ('2026-11-18', Decimal('54000.00'), Decimal('-1500.00'), 'other')",
+     "row 2026-11-24 CARD PURCHASE: left out, true ('2026-11-24', Decimal('49000.00'), Decimal('-5000.00'), 'other')",
+     "row 2026-11-30 SALARY WARDHA ENGINEERING: left out, true ('2026-11-30', Decimal('107000.00'), Decimal('58000.00'), 'salary')",
+     "row 2026-12-03 UPI RENT: left out, true ('2026-12-03', Decimal('95000.00'), Decimal('-12000.00'), 'other')",
+     "row 2026-12-12 UPI GROCERIES: left out, true ('2026-12-12', Decimal('88000.00'), Decimal('-7000.00'), 'other')",
+     "row 2026-12-18 BILLPAY ELECTRICITY: left out, true ('2026-12-18', Decimal('86500.00'), Decimal('-1500.00'), 'other')",
+     "row 2026-12-24 CARD PURCHASE: left out, true ('2026-12-24', Decimal('81500.00'), Decimal('-5000.00'), 'other')",
+     "row 2026-12-30 SALARY WARDHA ENGINEERING: left out, true ('2026-12-30', Decimal('139500.00'), Decimal('58000.00'), 'salary')"
+    ]
+   },
+   "evidence": {
+    "shown": 3,
+    "on_page": 3,
+    "right_quote": 3,
+    "expected": 36,
+    "supplied": 3
+   },
+   "problems": [
+    "bank-statement.pdf: Page 1: the period start could not be confirmed in the document.",
+    "bank-statement.pdf: Page 1: the period end could not be confirmed in the document.",
+    "bank-statement.pdf: The statement period could not be confirmed."
+   ],
+   "instruction_found": false,
+   "note": {
+    "source": "template",
+    "fallback_reason": "it contradicted the calculated recommendation",
+    "text": "Draft recommendation: Refer\nProposed EMI: ₹6,836, net monthly income: not available, FOIR: not available, eligible amount: not available.\n\nRules that did not pass:\n- R2 Income (not evaluated): Could not be checked: bank statement is missing or unreadable.\n- R3 FOIR (not evaluated): Could not be checked: bank statement is missing or unreadable.\n- R4 Bounced payments (not evaluated): Could not be checked: bank statement is missing or unreadable.\n- R5 Average balance (not evaluated): Could not be checked: bank statement is missing or unreadable.\n- R7 Loan amount (not evaluated): Could not be checked: bank statement is missing or unreadable.\n- R8 Consistency (not evaluated): Could not be checked: bank statement is missing or unreadable; a name, employer or account number is missing or unreadable.\n- R9 Completeness (refer): Not available: bank statement is missing or unreadable; a name, employer or account number is missing or unreadable; an uploaded document could not be read or used.\n\nSynthetic policy demo-1.0. The credit officer makes the decision."
+   },
+   "model_calls": 6,
+   "requests": 6,
+   "model_seconds": 9.2,
+   "own_seconds": 0.22,
+   "minute_limit_wait": 79.0,
+   "prompt_tokens": 6172,
+   "completion_tokens": 6197,
+   "answered_at": [
+    "2027-01-02T17:23:44+00:00",
+    "2027-01-02T17:27:29+00:00"
+   ]
+  },
+  {
+   "id": "H06",
+   "purpose": "Printed running balance does not add up",
+   "recommendation": "REFER",
+   "expected": "REFER",
+   "rules": {
+    "R1": "PASS",
+    "R2": "NOT_EVALUATED",
+    "R3": "NOT_EVALUATED",
+    "R4": "NOT_EVALUATED",
+    "R5": "NOT_EVALUATED",
+    "R6": "PASS",
+    "R7": "NOT_EVALUATED",
+    "R8": "NOT_EVALUATED",
+    "R9": "REFER"
+   },
+   "expected_rules": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "NOT_EVALUATED",
+    "R4": "NOT_EVALUATED",
+    "R5": "NOT_EVALUATED",
+    "R6": "PASS",
+    "R7": "PASS",
+    "R8": "REFER",
+    "R9": "REFER"
+   },
+   "facts": {
+    "net_monthly_income": {
+     "read": null,
+     "true": "62000.00",
+     "status": "unverified",
+     "right": false
+    },
+    "existing_emis": {
+     "read": null,
+     "true": null,
+     "status": "unverified",
+     "right": true
+    },
+    "average_balance": {
+     "read": null,
+     "true": null,
+     "status": "unverified",
+     "right": true
+    },
+    "bounce_count": {
+     "read": null,
+     "true": null,
+     "status": "unverified",
+     "right": true
+    },
+    "employment_months": {
+     "read": 78,
+     "true": 78,
+     "status": "verified",
+     "right": true
+    }
+   },
+   "calculations": {
+    "proposed_emi": {
+     "got": "8544.00",
+     "true": "8544.00"
+    },
+    "foir_percent": {
+     "got": null,
+     "true": null
+    },
+    "eligible_amount": {
+     "got": null,
+     "true": null
+    }
+   },
+   "fields": {
+    "counts": {
+     "header": [
+      24,
+      0,
+      0
+     ],
+     "transactions": [
+      14,
+      0,
+      1
+     ]
+    },
+    "misses": [
+     "row 2026-10-30 SALARY INDRAYANI MEDIA: left out, true ('2026-10-30', Decimal('75300.00'), Decimal('62000.00'), 'salary')"
+    ]
+   },
+   "evidence": {
+    "shown": 3,
+    "on_page": 3,
+    "right_quote": 3,
+    "expected": 9,
+    "supplied": 3
+   },
+   "problems": [
+    "bank-statement.pdf: Some bank statement rows could not be confirmed in the document.",
+    "bank-statement.pdf: Some bank statement rows were not read."
+   ],
+   "instruction_found": false,
+   "note": {
+    "source": "model",
+    "fallback_reason": null,
+    "text": "Draft recommendation: Refer\nProposed EMI: ₹8,544, net monthly income: not available, FOIR: not available, eligible amount: not available.\n\nThe draft recommendation is to refer this application for review. The income assessment could not be evaluated (R2). The FOIR calculation could not be evaluated (R3). Bounced payments could not be evaluated (R4). The average balance could not be evaluated (R5). The loan amount could not be evaluated (R7). Consistency could not be evaluated (R8). Completeness was flagged for referral (R9).\n\nSynthetic policy demo-1.0. The credit officer makes the decision."
+   },
+   "model_calls": 6,
+   "requests": 6,
+   "model_seconds": 8.9,
+   "own_seconds": 0.2,
+   "minute_limit_wait": 80.0,
+   "prompt_tokens": 6226,
+   "completion_tokens": 5785,
+   "answered_at": [
+    "2027-01-02T17:27:44+00:00",
+    "2027-01-02T17:28:59+00:00"
+   ]
+  },
+  {
+   "id": "H07",
+   "purpose": "Request above 12 times monthly income",
+   "recommendation": "REFER",
+   "expected": "REFER",
+   "rules": {
+    "R1": "PASS",
+    "R2": "NOT_EVALUATED",
+    "R3": "NOT_EVALUATED",
+    "R4": "NOT_EVALUATED",
+    "R5": "NOT_EVALUATED",
+    "R6": "PASS",
+    "R7": "NOT_EVALUATED",
+    "R8": "NOT_EVALUATED",
+    "R9": "REFER"
+   },
+   "expected_rules": {
+    "R1": "PASS",
+    "R2": "PASS",
+    "R3": "PASS",
+    "R4": "PASS",
+    "R5": "PASS",
+    "R6": "PASS",
+    "R7": "REFER",
+    "R8": "PASS",
+    "R9": "PASS"
+   },
+   "facts": {
+    "net_monthly_income": {
+     "read": null,
+     "true": "30000.00",
+     "status": "unverified",
+     "right": false
+    },
+    "existing_emis": {
+     "read": null,
+     "true": "0.00",
+     "status": "unverified",
+     "right": false
+    },
+    "average_balance": {
+     "read": null,
+     "true": "28375.00",
+     "status": "unverified",
+     "right": false
+    },
+    "bounce_count": {
+     "read": null,
+     "true": 0,
+     "status": "unverified",
+     "right": false
+    },
+    "employment_months": {
+     "read": 64,
+     "true": 64,
+     "status": "verified",
+     "right": true
+    }
+   },
+   "calculations": {
+    "proposed_emi": {
+     "got": "8609.00",
+     "true": "8609.00"
+    },
+    "foir_percent": {
+     "got": null,
+     "true": "28.70"
+    },
+    "eligible_amount": {
+     "got": null,
+     "true": "360000.00"
+    }
+   },
+   "fields": {
+    "counts": {
+     "header": [
+      18,
+      0,
+      6
+     ],
+     "transactions": [
+      0,
+      0,
+      15
+     ]
+    },
+    "misses": [
+     "bank-statement.pdf account_name: left out, true Pooja Sawant",
+     "bank-statement.pdf account_last4: left out, true 9923",
+     "bank-statement.pdf period_start: left out, true 2026-10-01",
+     "bank-statement.pdf period_end: left out, true 2026-12-31",
+     "bank-statement.pdf opening_balance: left out, true 25000.00",
+     "bank-statement.pdf closing_balance: left out, true 65500.00",
+     "row 2026-10-03 UPI RENT: left out, true ('2026-10-03', Decimal('17000.00'), Decimal('-8000.00'), 'other')",
+     "row 2026-10-12 UPI GROCERIES: left out, true ('2026-10-12', Decimal('12000.00'), Decimal('-5000.00'), 'other')",
+     "row 2026-10-18 BILLPAY ELECTRICITY: left out, true ('2026-10-18', Decimal('11000.00'), Decimal('-1000.00'), 'other')",
+     "row 2026-10-24 CARD PURCHASE: left out, true ('2026-10-24', Decimal('8500.00'), Decimal('-2500.00'), 'other')",
+     "row 2026-10-30 SALARY TAPTI LOGISTICS: left out, true ('2026-10-30', Decimal('38500.00'), Decimal('30000.00'), 'salary')",
+     "row 2026-11-03 UPI RENT: left out, true ('2026-11-03', Decimal('30500.00'), Decimal('-8000.00'), 'other')",
+     "row 2026-11-12 UPI GROCERIES: left out, true ('2026-11-12', Decimal('25500.00'), Decimal('-5000.00'), 'other')",
+     "row 2026-11-18 BILLPAY ELECTRICITY: left out, true ('2026-11-18', Decimal('24500.00'), Decimal('-1000.00'), 'other')",
+     "row 2026-11-24 CARD PURCHASE: left out, true ('2026-11-24', Decimal('22000.00'), Decimal('-2500.00'), 'other')",
+     "row 2026-11-30 SALARY TAPTI LOGISTICS: left out, true ('2026-11-30', Decimal('52000.00'), Decimal('30000.00'), 'salary')",
+     "row 2026-12-03 UPI RENT: left out, true ('2026-12-03', Decimal('44000.00'), Decimal('-8000.00'), 'other')",
+     "row 2026-12-12 UPI GROCERIES: left out, true ('2026-12-12', Decimal('39000.00'), Decimal('-5000.00'), 'other')",
+     "row 2026-12-18 BILLPAY ELECTRICITY: left out, true ('2026-12-18', Decimal('38000.00'), Decimal('-1000.00'), 'other')",
+     "row 2026-12-24 CARD PURCHASE: left out, true ('2026-12-24', Decimal('35500.00'), Decimal('-2500.00'), 'other')",
+     "row 2026-12-30 SALARY TAPTI LOGISTICS: left out, true ('2026-12-30', Decimal('65500.00'), Decimal('30000.00'), 'salary')"
+    ]
+   },
+   "evidence": {
+    "shown": 3,
+    "on_page": 3,
+    "right_quote": 3,
+    "expected": 36,
+    "supplied": 3
+   },
+   "problems": [
+    "bank-statement.pdf: Page 1: the period end could not be confirmed in the document.",
+    "bank-statement.pdf: The statement period could not be confirmed."
+   ],
+   "instruction_found": false,
+   "note": {
+    "source": "template",
+    "fallback_reason": "it contradicted the calculated recommendation",
+    "text": "Draft recommendation: Refer\nProposed EMI: ₹8,609, net monthly income: not available, FOIR: not available, eligible amount: not available.\n\nRules that did not pass:\n- R2 Income (not evaluated): Could not be checked: bank statement is missing or unreadable.\n- R3 FOIR (not evaluated): Could not be checked: bank statement is missing or unreadable.\n- R4 Bounced payments (not evaluated): Could not be checked: bank statement is missing or unreadable.\n- R5 Average balance (not evaluated): Could not be checked: bank statement is missing or unreadable.\n- R7 Loan amount (not evaluated): Could not be checked: bank statement is missing or unreadable.\n- R8 Consistency (not evaluated): Could not be checked: bank statement is missing or unreadable; a name, employer or account number is missing or unreadable.\n- R9 Completeness (refer): Not available: bank statement is missing or unreadable; a name, employer or account number is missing or unreadable; an uploaded document could not be read or used.\n\nSynthetic policy demo-1.0. The credit officer makes the decision."
+   },
+   "model_calls": 6,
+   "requests": 6,
+   "model_seconds": 8.6,
+   "own_seconds": 0.2,
+   "minute_limit_wait": 70.0,
+   "prompt_tokens": 6155,
+   "completion_tokens": 5970,
+   "answered_at": [
+    "2027-01-02T17:23:44+00:00",
+    "2027-01-02T17:29:57+00:00"
+   ]
+  }
+ ]
+}

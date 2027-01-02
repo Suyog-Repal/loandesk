@@ -589,4 +589,4 @@ Vercel serves the web app, Render runs the API and Neon holds the data. The step
 - No roles, second approver, account deletion or sign-out everywhere.
 - Render's `/docs` and `/openapi.json` are public. They describe the routes and hold no data.
 - Opening pages and reading data have no limit per visitor.
-- gpt-oss-120b, the first-choice model, has no evaluation score yet. See [EVALUATION.md](EVALUATION.md).
+- gpt-oss-120b, the first-choice model, read the hold-out layout worse than both other models: 20 of 63 rules against 58. A refused answer does not cause a switch to the fallback, so such a file is referred. See [EVALUATION.md](EVALUATION.md#the-larger-model-did-worse).
